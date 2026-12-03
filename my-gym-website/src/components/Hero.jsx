@@ -1,4 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../api';
+
+const LOGO_URL =
+  'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTS2cH_dlonFTvncgz39puBfA7TDalCim7WwQJ2pWJVN-bdYwtYWEuoqug&s=10';
 
 const HERO_BG_IMAGES = [
   'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1920&q=80',
@@ -15,7 +19,7 @@ export default function Hero() {
   const [bgIndex, setBgIndex] = useState(0);
 
   useEffect(() => {
-    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/stats/')
+    fetch(`${API_BASE_URL}/api/stats/`)
       .then((res) => res.json())
       .then((data) => setStats(data))
       .catch((err) => console.error('Error fetching stats:', err));
@@ -53,12 +57,26 @@ export default function Hero() {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-lime-400/10 blur-[140px] rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
-        {/* Top Tag */}
-        <div className="inline-flex items-center gap-2 bg-neutral-900/90 border border-neutral-800 rounded-full px-4 py-1.5 mb-8">
-          <span className="w-2 h-2 rounded-full bg-lime-400 animate-pulse" />
-          <span className="text-xs font-bold text-neutral-300 uppercase tracking-widest">
-            The Ultimate Fitness Ecosystem
+        {/* Brand Logo & Name */}
+        <div className="inline-flex items-center gap-3 bg-neutral-900/90 border border-neutral-800 rounded-2xl px-4 py-2 mb-6 shadow-lg">
+          <img
+            src={LOGO_URL}
+            alt="Bhavnagar Fitness Factory Logo"
+            className="w-10 h-10 rounded-xl object-cover border border-neutral-700"
+          />
+          <span className="text-sm sm:text-base font-black tracking-wider uppercase text-white">
+            BHAVNAGAR <span className="text-lime-400">FITNESS FACTORY</span>
           </span>
+        </div>
+
+        {/* Top Tag */}
+        <div className="block mb-8">
+          <div className="inline-flex items-center gap-2 bg-neutral-900/90 border border-neutral-800 rounded-full px-4 py-1.5">
+            <span className="w-2 h-2 rounded-full bg-lime-400 animate-pulse" />
+            <span className="text-xs font-bold text-neutral-300 uppercase tracking-widest">
+              The Ultimate Fitness Ecosystem
+            </span>
+          </div>
         </div>
 
         {/* Main Title */}
