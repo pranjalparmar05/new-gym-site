@@ -32,7 +32,7 @@ export default function ProfilePage({ username }) {
       .then((data) => {
         setProfile(data);
         const targetUsername = data.username || username;
-        return fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/posts/?username=${targetUsername}`, {
+        return fetch(`${API_BASE_URL}/api/posts/?username=${targetUsername}`, {
           headers: { Authorization: `Token ${token}` },
         });
       })
@@ -92,7 +92,7 @@ export default function ProfilePage({ username }) {
     const token = localStorage.getItem('token');
     if (!token) return alert('Please login to like posts.');
 
-    fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/posts/${postId}/like/`, {
+    fetch(`${API_BASE_URL}/api/posts/${postId}/like/`, {
       method: 'POST',
       headers: { Authorization: `Token ${token}` },
     })

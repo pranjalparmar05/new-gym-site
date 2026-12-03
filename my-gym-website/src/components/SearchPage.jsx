@@ -14,7 +14,7 @@ export default function SearchPage() {
     const token = localStorage.getItem('token');
     
     // Fetch profiles matching the search query
-    fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/profiles/search/?q=${encodeURIComponent(query)}`, {
+    fetch(`${API_BASE_URL}/api/profiles/search/?q=${encodeURIComponent(query)}`, {
       headers: {
         'Authorization': token ? `Token ${token}` : undefined
       }

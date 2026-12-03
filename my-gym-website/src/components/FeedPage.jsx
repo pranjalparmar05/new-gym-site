@@ -34,7 +34,7 @@ export default function FeedPage() {
     const token = localStorage.getItem('token');
     if (!token) return alert('Please login to like posts.');
 
-    fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/posts/${postId}/like/`, {
+    fetch(`${API_BASE_URL}/api/posts/${postId}/like/`, {
       method: 'POST',
       headers: {
         'Authorization': `Token ${token}`

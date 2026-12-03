@@ -11,7 +11,7 @@ export default function Classes({ onBookClass }) {
     setLoading(true);
     const url = selectedCategory === 'All' 
       ? 'fetch(`${API_BASE_URL}/api/stats/`)/api/classes/' 
-      : `fetch(`${API_BASE_URL}/api/stats/`)/api/classes/?category=${selectedCategory}`;
+      : `${API_BASE_URL}/api/classes/?category=${selectedCategory}`;
 
     fetch(url)
       .then((res) => res.json())
