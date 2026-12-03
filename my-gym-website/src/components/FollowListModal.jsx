@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, User, UserPlus, UserCheck } from 'lucide-react';
+import { API_BASE_URL } from '../api';
 
 export default function FollowListModal({ isOpen, onClose, profileId, type, title }) {
   const [users, setUsers] = useState([]);
@@ -12,7 +13,7 @@ export default function FollowListModal({ isOpen, onClose, profileId, type, titl
     setLoading(true);
     const token = localStorage.getItem('token');
 
-    fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/profiles/${profileId}/${type}/`, {
+    fetch(`${API_BASE_URL}/api/profiles/${profileId}/${type}/`, {
       headers: {
         ...(token ? { Authorization: `Token ${token}` } : {}),
       },
@@ -36,7 +37,7 @@ export default function FollowListModal({ isOpen, onClose, profileId, type, titl
       return;
     }
 
-    fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/profiles/${targetProfileId}/follow/`, {
+    fetch(`${API_BASE_URL}/api/profiles/${targetProfileId}/follow/`, {
       method: 'POST',
       headers: {
         Authorization: `Token ${token}`,
@@ -123,4 +124,4 @@ export default function FollowListModal({ isOpen, onClose, profileId, type, titl
       </div>
     </div>
   );
-}   
+}
