@@ -22,7 +22,7 @@ export default function PaymentModal({ isOpen, onClose, plan, onSuccess }) {
       return;
     }
 
-    fetch('http://127.0.0.1:8000/api/subscriptions/', {
+    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/subscriptions/', {
       method: 'POST',
       headers: { 
         'Content-Type': 'application/json',

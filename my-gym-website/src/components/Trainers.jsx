@@ -6,7 +6,7 @@ export default function Trainers({ onBookTrainer }) {
 
   useEffect(() => {
     // Fetch data from Django API
-    fetch('http://127.0.0.1:8000/api/trainers/')
+    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/trainers/')
       .then((response) => response.json())
       .then((data) => {
         setTrainers(data);
@@ -36,7 +36,7 @@ export default function Trainers({ onBookTrainer }) {
           <div className="text-center text-neutral-400 py-10">Loading trainers from database...</div>
         ) : trainers.length === 0 ? (
           <div className="text-center text-neutral-400 py-10">
-            No trainers found. Add them via the Django Admin panel at <a href="http://127.0.0.1:8000/admin/" target="_blank" rel="noreferrer" className="text-lime-400 underline">Django Admin</a>.
+            No trainers found. Add them via the Django Admin panel at <a href="fetch(`${API_BASE_URL}/api/stats/`)/admin/" target="_blank" rel="noreferrer" className="text-lime-400 underline">Django Admin</a>.
           </div>
         ) : (
           /* Trainers Grid */
@@ -91,7 +91,7 @@ export default function Trainers({ onBookTrainer }) {
                 {/* Action Button */}
                 <div className="p-6 pt-0">
                   <button
-                    onClick={() => onBookTrainer(trainer.name)}
+                    onClick={() => onBookTrainer && onBookTrainer(`1-on-1 Session with ${trainer.name}`)}
                     className="w-full bg-lime-400 text-neutral-950 font-bold py-3 rounded-xl hover:bg-lime-300 transition-colors text-sm uppercase tracking-wider"
                   >
                     BOOK 1-ON-1 SESSION

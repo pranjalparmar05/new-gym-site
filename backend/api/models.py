@@ -6,6 +6,7 @@ import uuid
 from django.db import models
 from django.contrib.auth.models import User
 
+
 class UserSubscription(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     plan_name = models.CharField(max_length=100)
@@ -65,3 +66,113 @@ class Trainer(models.Model):
 
     def __str__(self):
         return self.name
+
+class TrainerBooking(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE)
+    session_date = models.DateField()
+    session_time = models.TimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user.username if self.user else 'Guest'} - {self.trainer.name} on {self.session_date} at {self.session_time}"
+
+
+from django.contrib.auth.models import User
+from django.db import models
+
+from django.contrib.auth.models import User
+from django.db import models
+from django.utils import timezone
+
+
+class UserProfile(models.Model):
+  user = models.OneToOneField(
+      User, on_delete=models.CASCADE, related_name='profile'
+  )
+  bio = models.TextField(blank=True, null=True)
+  avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
+  avatar_url = models.URLField(blank=True, null=True)
+  created_at = models.DateTimeField(default=timezone.now)
+
+  def __str__(self):
+    return f"{self.user.username}'s Profile"
+
+    @property
+    def post_count(self):
+        # Assuming you have or will create a Post model linked to user
+        return self.user.posts.count() if hasattr(self.user, 'posts') else 0
+
+    @property
+    def followers_count(self):
+        return self.followers.count()
+
+    @property
+    def following_count(self):
+        return self.user.following.count()
+
+from django.db import models
+from django.contrib.auth.models import User
+
+from django.db import models
+from django.contrib.auth.models import User
+
+class Post(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='posts')
+    image = models.ImageField(upload_to='posts/', blank=True, null=True)
+    image_url = models.URLField(blank=True, null=True)
+    caption = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user.username} - {self.id}"
+
+    @property
+    def get_image_url(self):
+        if self.image:
+            return self.image.url
+        return self.image_url or ''
+
+    @property
+    def likes_count(self):
+        return self.likes.count()
+
+    @property
+    def comments_count(self):
+        return self.comments.count()
+
+
+class Comment(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='comments')
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user.username} on Post {self.post.id}"
+
+
+class Like(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='likes')
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('post', 'user') # Ensures a user can only like a post once
+
+    def __str__(self):
+        return f"{self.user.username} liked Post {self.post.id}"
+
+from django.contrib.auth.models import User
+from django.db import models
+
+class Follow(models.Model):
+    follower = models.ForeignKey(User, related_name='following_relations', on_delete=models.CASCADE)
+    following = models.ForeignKey(User, related_name='follower_relations', on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('follower', 'following')
+
+    def __str__(self):
+        return f"{self.follower.username} follows {self.following.username}"

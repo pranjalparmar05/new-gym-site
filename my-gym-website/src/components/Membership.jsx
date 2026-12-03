@@ -5,7 +5,7 @@ export default function Membership({ onSelectPlan, onRequireLogin, activatedPlan
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('http://127.0.0.1:8000/api/membership-plans/')
+    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/membership-plans/')
       .then((res) => res.json())
       .then((data) => {
         setPlans(data);

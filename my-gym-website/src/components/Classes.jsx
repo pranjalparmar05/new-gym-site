@@ -10,8 +10,8 @@ export default function Classes({ onBookClass }) {
   useEffect(() => {
     setLoading(true);
     const url = selectedCategory === 'All' 
-      ? 'http://127.0.0.1:8000/api/classes/' 
-      : `http://127.0.0.1:8000/api/classes/?category=${selectedCategory}`;
+      ? 'fetch(`${API_BASE_URL}/api/stats/`)/api/classes/' 
+      : `fetch(`${API_BASE_URL}/api/stats/`)/api/classes/?category=${selectedCategory}`;
 
     fetch(url)
       .then((res) => res.json())
@@ -60,7 +60,7 @@ export default function Classes({ onBookClass }) {
           <div className="text-center text-neutral-400 py-12">Loading classes from database...</div>
         ) : classes.length === 0 ? (
           <div className="text-center text-neutral-400 py-12">
-            No classes found for this category. Add them via <a href="http://127.0.0.1:8000/admin/" target="_blank" rel="noreferrer" className="text-lime-400 underline">Django Admin</a>.
+            No classes found for this category. Add them via <a href="fetch(`${API_BASE_URL}/api/stats/`)/admin/" target="_blank" rel="noreferrer" className="text-lime-400 underline">Django Admin</a>.
           </div>
         ) : (
           /* Classes Grid */

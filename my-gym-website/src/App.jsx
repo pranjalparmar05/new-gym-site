@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
+import RotatingShowcase from './components/RotatingShowcase';
 import Classes from './components/Classes';
 import Membership from './components/Membership';
 import Trainers from './components/Trainers';
@@ -9,23 +10,30 @@ import Footer from './components/Footer';
 import BookingModal from './components/BookingModal';
 import AuthModal from './components/AuthModal';
 import PaymentModal from './components/PaymentModal';
+import InstagramDock from './components/InstagramDock';
+import ProfilePage from './components/ProfilePage';
+import SearchPage from './components/SearchPage';
+import BackgroundSlideshow from './components/BackgroundSlideshow';
+import FeedPage from './components/FeedPage';
+import AddPostModal from './components/AddPostModal';
 
 export default function App() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
-  
+  const [isAddPostOpen, setIsAddPostOpen] = useState(false);
+
+  const [activeTab, setActiveTab] = useState('home');
   const [selectedBookingItem, setSelectedBookingItem] = useState('');
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [activatedPlans, setActivatedPlans] = useState([]);
-  
+
   const [currentUser, setCurrentUser] = useState(localStorage.getItem('username'));
 
-  // Fetch subscriptions from backend on page load to persist active state across reloads
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (currentUser && token) {
-      fetch('http://127.0.0.1:8000/api/subscriptions/', {
+      fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/subscriptions/', {
         headers: {
           'Authorization': `Token ${token}`
         }
@@ -64,37 +72,69 @@ export default function App() {
     localStorage.removeItem('username');
     setCurrentUser(null);
     setActivatedPlans([]);
+    setActiveTab('home');
   };
 
-  return (
-    <div className="bg-neutral-950 text-white min-h-screen">
-      {/* Navigation */}
-      <Navbar 
-        username={currentUser} 
-        onLogout={handleLogout}
-        onOpenAuth={() => setIsAuthOpen(true)} 
+ return (
+    <div className="bg-neutral-950 text-white min-h-screen relative pb-28">
+      {activeTab === 'home' && <BackgroundSlideshow />}
+
+      {activeTab === 'home' && (
+        <div className="relative z-20">
+          <Navbar
+            username={currentUser}
+            onLogout={handleLogout}
+            onOpenAuth={() => setIsAuthOpen(true)}
+          />
+        </div>
+      )}
+
+      {activeTab === 'home' && (
+        <div className="relative z-10">
+          <Hero />
+          <RotatingShowcase />
+          <Classes onBookClass={handleOpenBooking} />
+          <Membership
+            onSelectPlan={handleSelectPlan}
+            onRequireLogin={() => setIsAuthOpen(true)}
+            activatedPlans={activatedPlans}
+          />
+          <Trainers onBookTrainer={handleOpenBooking} />
+          <Calculators />
+          <Footer />
+        </div>
+      )}
+
+      {activeTab === 'feed' && <FeedPage />}
+
+      {activeTab === 'search' && <SearchPage />}
+
+      {activeTab === 'profile' && <ProfilePage username={currentUser} />}
+
+      <InstagramDock
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onOpenAddPost={() => {
+          if (!currentUser) {
+            setIsAuthOpen(true);
+          } else {
+            setIsAddPostOpen(true);
+          }
+        }}
       />
 
-      {/* Main Sections */}
-      <Hero />
-      <Classes onBookClass={handleOpenBooking} />
-      <Membership 
-        onSelectPlan={handleSelectPlan} 
-        onRequireLogin={() => setIsAuthOpen(true)} 
-        activatedPlans={activatedPlans}
-      />
-      <Trainers />
-      <Calculators />
-      <Footer />
-
-      {/* Booking Modal */}
-      <BookingModal 
-        isOpen={isBookingOpen} 
-        onClose={() => setIsBookingOpen(false)} 
-        selectedItem={selectedBookingItem} 
+      <AddPostModal
+        isOpen={isAddPostOpen}
+        onClose={() => setIsAddPostOpen(false)}
+        onPostCreated={() => setActiveTab('feed')}
       />
 
-      {/* Payment Modal */}
+      <BookingModal
+        isOpen={isBookingOpen}
+        onClose={() => setIsBookingOpen(false)}
+        selectedItem={selectedBookingItem}
+      />
+
       <PaymentModal
         isOpen={isPaymentOpen}
         onClose={() => setIsPaymentOpen(false)}
@@ -102,10 +142,9 @@ export default function App() {
         onSuccess={handlePaymentSuccess}
       />
 
-      {/* Authentication Modal */}
-      <AuthModal 
-        isOpen={isAuthOpen} 
-        onClose={() => setIsAuthOpen(false)} 
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
         onAuthSuccess={(username) => setCurrentUser(username)}
       />
     </div>

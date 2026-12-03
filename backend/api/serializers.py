@@ -2,9 +2,11 @@ from rest_framework import serializers
 from .models import GymClass, MembershipPlan, Trainer, Booking
 from django.contrib.auth.models import User
 from .models import UserSubscription
-
+from rest_framework import serializers
+from .models import Post, Comment, Like
 from rest_framework import serializers
 from .models import UserSubscription
+from .models import Follow
 
 class UserSubscriptionSerializer(serializers.ModelSerializer):
     username = serializers.ReadOnlyField(source='user.username')
@@ -52,4 +54,126 @@ class BookingSerializer(serializers.ModelSerializer):
         fields = '__all__'
         from rest_framework import serializers
 
+from rest_framework import serializers
+from .models import TrainerBooking
 
+class TrainerBookingSerializer(serializers.ModelSerializer):
+    username = serializers.ReadOnlyField(source='user.username')
+    trainer_name = serializers.ReadOnlyField(source='trainer.name')
+
+    class Meta:
+        model = TrainerBooking
+        fields = '__all__'
+        read_only_fields = ('user', 'created_at')
+        
+from rest_framework import serializers
+from django.contrib.auth.models import User
+from .models import UserProfile
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    username = serializers.ReadOnlyField(source='user.username')
+    followers_count = serializers.SerializerMethodField()
+    following_count = serializers.SerializerMethodField()
+    is_following = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UserProfile
+        fields = ['id', 'username', 'bio', 'avatar', 'avatar_url', 'followers_count', 'following_count', 'is_following']
+        read_only_fields = ['user']
+
+    def get_followers_count(self, obj):
+        return Follow.objects.filter(following=obj.user).count()
+
+    def get_following_count(self, obj):
+        return Follow.objects.filter(follower=obj.user).count()
+
+    def get_is_following(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return Follow.objects.filter(follower=request.user, following=obj.user).exists()
+        return False
+
+    def get_avatar_url(self, obj):
+        request = self.context.get('request')
+        if obj.avatar:
+            if request:
+                return request.build_absolute_uri(obj.avatar.url)
+            return f"http://127.0.0.1:8000{obj.avatar.url}"
+        return obj.avatar_url or ''
+
+from rest_framework import serializers
+from .models import Post, Comment, Like
+
+class CommentSerializer(serializers.ModelSerializer):
+    username = serializers.ReadOnlyField(source='user.username')
+
+    class Meta:
+        model = Comment
+        fields = ['id', 'username', 'text', 'created_at']
+        read_only_fields = ['user', 'created_at']
+
+
+class PostSerializer(serializers.ModelSerializer):
+    username = serializers.ReadOnlyField(source='user.username')
+    likes_count = serializers.ReadOnlyField()
+    comments_count = serializers.ReadOnlyField()
+    comments = CommentSerializer(many=True, read_only=True)
+    is_liked = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Post
+        fields = ['id', 'username', 'image', 'image_url', 'caption', 'created_at', 'likes_count', 'comments_count', 'comments', 'is_liked']
+        read_only_fields = ['user', 'created_at']
+
+    def get_is_liked(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return obj.likes.filter(user=request.user).exists()
+        return False
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        request = self.context.get('request')
+        
+        if instance.image:
+            if request:
+                representation['image_url'] = request.build_absolute_uri(instance.image.url)
+            else:
+                representation['image_url'] = f"http://127.0.0.1:8000{instance.image.url}"
+        else:
+            representation['image_url'] = instance.image_url or ''
+            
+        return representation
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    username = serializers.ReadOnlyField(source='user.username')
+    followers_count = serializers.SerializerMethodField()
+    following_count = serializers.SerializerMethodField()
+    is_following = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UserProfile
+        fields = ['id', 'username', 'bio', 'avatar', 'avatar_url', 'followers_count', 'following_count', 'is_following']
+        read_only_fields = ['user']
+
+    def get_followers_count(self, obj):
+        return Follow.objects.filter(following=obj.user).count()
+
+    def get_following_count(self, obj):
+        return Follow.objects.filter(follower=obj.user).count()
+
+    def get_is_following(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return Follow.objects.filter(follower=request.user, following=obj.user).exists()
+        return False
+
+    def get_avatar_url(self, obj):
+        request = self.context.get('request')
+        if obj.avatar:
+            if request:
+                return request.build_absolute_uri(obj.avatar.url)
+            return f"http://127.0.0.1:8000{obj.avatar.url}"
+        return obj.avatar_url or None

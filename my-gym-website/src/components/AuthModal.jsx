@@ -16,8 +16,8 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
     setError('');
 
     const endpoint = isLogin 
-      ? 'http://127.0.0.1:8000/api/login/' 
-      : 'http://127.0.0.1:8000/api/register/';
+      ? 'fetch(`${API_BASE_URL}/api/stats/`)/api/login/' 
+      : 'fetch(`${API_BASE_URL}/api/stats/`)/api/register/';
     
     const payload = isLogin 
       ? { username, password } 

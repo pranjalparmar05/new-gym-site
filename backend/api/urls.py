@@ -5,9 +5,12 @@ from .views import (
     MembershipPlanViewSet, 
     TrainerViewSet, 
     BookingViewSet, 
+    UserSubscriptionViewSet,
+    TrainerBookingViewSet,
+    UserProfileViewSet,
+    PostViewSet,
     gym_stats, 
     register_user, 
-    UserSubscriptionViewSet,
     login_user
 )
 
@@ -17,6 +20,9 @@ router.register(r'membership-plans', MembershipPlanViewSet)
 router.register(r'trainers', TrainerViewSet)
 router.register(r'bookings', BookingViewSet)
 router.register(r'subscriptions', UserSubscriptionViewSet)
+router.register(r'trainer-bookings', TrainerBookingViewSet)
+router.register(r'profiles', UserProfileViewSet)
+router.register(r'posts', PostViewSet)
 
 urlpatterns = [
     path('stats/', gym_stats),

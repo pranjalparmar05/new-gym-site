@@ -13,7 +13,7 @@ export default function BookingModal({ isOpen, onClose, selectedItem }) {
     e.preventDefault();
     setLoading(true);
 
-    fetch('http://127.0.0.1:8000/api/bookings/', {
+    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/bookings/', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
