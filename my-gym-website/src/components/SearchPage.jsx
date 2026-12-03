@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Search, User, UserPlus, UserCheck } from 'lucide-react';
+import { API_BASE_URL } from '../api';
 
 export default function SearchPage() {
   const [query, setQuery] = useState('');
@@ -12,12 +13,11 @@ export default function SearchPage() {
 
     setLoading(true);
     const token = localStorage.getItem('token');
-    
-    // Fetch profiles matching the search query
+
     fetch(`${API_BASE_URL}/api/profiles/search/?q=${encodeURIComponent(query)}`, {
       headers: {
-        'Authorization': token ? `Token ${token}` : undefined
-      }
+        Authorization: token ? `Token ${token}` : undefined,
+      },
     })
       .then((res) => res.json())
       .then((data) => {
@@ -41,22 +41,21 @@ export default function SearchPage() {
       return;
     }
 
-    fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/profiles/${profileId}/follow/`, {
+    fetch(`${API_BASE_URL}/api/profiles/${profileId}/follow/`, {
       method: 'POST',
       headers: {
-        'Authorization': `Token ${token}`
-      }
+        Authorization: `Token ${token}`,
+      },
     })
       .then((res) => res.json())
       .then((data) => {
-        // Update the specific user's follow state and follower count in the results list
         setResults((prevResults) =>
           prevResults.map((profile) => {
             if (profile.id === profileId) {
               return {
                 ...profile,
                 is_following: data.is_following,
-                followers_count: data.followers_count
+                followers_count: data.followers_count,
               };
             }
             return profile;
@@ -70,8 +69,6 @@ export default function SearchPage() {
 
   return (
     <div className="max-w-xl mx-auto px-4 py-8 text-white pb-32">
-      
-      {/* Search Input Bar */}
       <form onSubmit={handleSearch} className="relative mb-8">
         <input
           type="text"
@@ -81,15 +78,14 @@ export default function SearchPage() {
           className="w-full bg-neutral-900 border border-neutral-800 rounded-2xl py-3.5 pl-12 pr-4 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-lime-400 shadow-lg transition-colors"
         />
         <Search className="absolute left-4 top-4 text-neutral-500" size={20} />
-        <button 
-          type="submit" 
+        <button
+          type="submit"
           className="absolute right-2 top-2 bg-lime-400 text-neutral-950 font-bold px-4 py-2 rounded-xl text-xs hover:bg-lime-300 transition-colors"
         >
           Search
         </button>
       </form>
 
-      {/* Results Section */}
       {loading ? (
         <div className="text-center text-neutral-500 py-12 text-sm">Searching users...</div>
       ) : results.length === 0 ? (
@@ -102,8 +98,8 @@ export default function SearchPage() {
             const isSelf = profile.username === currentLoggedInUser;
 
             return (
-              <div 
-                key={profile.id} 
+              <div
+                key={profile.id}
                 className="flex items-center justify-between p-4 bg-neutral-900/80 border border-neutral-800/80 rounded-2xl backdrop-blur-sm"
               >
                 <div className="flex items-center gap-3">
@@ -120,9 +116,9 @@ export default function SearchPage() {
                   </div>
                 </div>
 
-                {/* Follow / Unfollow Button (Hidden for self) */}
                 {!isSelf && (
                   <button
+                    type="button"
                     onClick={() => handleToggleFollow(profile.id)}
                     className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                       profile.is_following
@@ -146,7 +142,6 @@ export default function SearchPage() {
           })}
         </div>
       )}
-
     </div>
   );
 }

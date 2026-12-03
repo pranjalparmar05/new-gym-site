@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Grid, Bookmark, User, Heart, MessageCircle, Trash2, X, Send, Camera } from 'lucide-react';
 import FollowListModal from './FollowListModal';
+import { API_BASE_URL } from '../api';
 
 export default function ProfilePage({ username }) {
   const [profile, setProfile] = useState(null);
@@ -25,7 +26,7 @@ export default function ProfilePage({ username }) {
       return;
     }
 
-    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/profiles/me/', {
+    fetch(`${API_BASE_URL}/api/profiles/me/`, {
       headers: { Authorization: `Token ${token}` },
     })
       .then((res) => res.json())
@@ -57,7 +58,7 @@ export default function ProfilePage({ username }) {
     const formData = new FormData();
     formData.append('avatar', file);
 
-    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/profiles/me/', {
+    fetch(`${API_BASE_URL}/api/profiles/me/`, {
       method: 'PATCH',
       headers: { Authorization: `Token ${token}` },
       body: formData,
@@ -73,7 +74,7 @@ export default function ProfilePage({ username }) {
     const token = localStorage.getItem('token');
     if (!token || !window.confirm('Are you sure you want to delete this post?')) return;
 
-    fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/posts/${postId}/`, {
+    fetch(`${API_BASE_URL}/api/posts/${postId}/`, {
       method: 'DELETE',
       headers: { Authorization: `Token ${token}` },
     })
@@ -120,7 +121,7 @@ export default function ProfilePage({ username }) {
     if (!token) return alert('Please login to comment.');
     if (!commentInput.trim()) return;
 
-    fetch(`fetch(`${API_BASE_URL}/api/stats/`)/api/posts/${postId}/comment/`, {
+    fetch(`${API_BASE_URL}/api/posts/${postId}/comment/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -254,7 +255,7 @@ export default function ProfilePage({ username }) {
           {userPosts.map((post) => {
             const resolvedImg = post.image_url?.startsWith('http')
               ? post.image_url
-              : `fetch(`${API_BASE_URL}/api/stats/`)${post.image_url}`;
+              : `${API_BASE_URL}${post.image_url}`;
 
             return (
               <div
@@ -327,7 +328,7 @@ export default function ProfilePage({ username }) {
                 src={
                   selectedPost.image_url?.startsWith('http')
                     ? selectedPost.image_url
-                    : `fetch(`${API_BASE_URL}/api/stats/`)${selectedPost.image_url}`
+                    : `${API_BASE_URL}${selectedPost.image_url}`
                 }
                 alt="Selected Post"
                 className="w-full h-full object-cover"
