@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../api';
 
 export default function Classes({ onBookClass }) {
   const [classes, setClasses] = useState([]);
@@ -9,14 +10,17 @@ export default function Classes({ onBookClass }) {
 
   useEffect(() => {
     setLoading(true);
-    const url = selectedCategory === 'All' 
-      ? 'fetch(`${API_BASE_URL}/api/stats/`)/api/classes/' 
+    const url = selectedCategory === 'All'
+      ? `${API_BASE_URL}/api/classes/`
       : `${API_BASE_URL}/api/classes/?category=${selectedCategory}`;
 
     fetch(url)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then((data) => {
-        setClasses(data);
+        setClasses(Array.isArray(data) ? data : []);
         setLoading(false);
       })
       .catch((err) => {
@@ -60,7 +64,10 @@ export default function Classes({ onBookClass }) {
           <div className="text-center text-neutral-400 py-12">Loading classes from database...</div>
         ) : classes.length === 0 ? (
           <div className="text-center text-neutral-400 py-12">
-            No classes found for this category. Add them via <a href="fetch(`${API_BASE_URL}/api/stats/`)/admin/" target="_blank" rel="noreferrer" className="text-lime-400 underline">Django Admin</a>.
+            No classes found for this category. Add them via{' '}
+            <a href={`${API_BASE_URL}/admin/`} target="_blank" rel="noreferrer" className="text-lime-400 underline">
+              Django Admin
+            </a>.
           </div>
         ) : (
           /* Classes Grid */

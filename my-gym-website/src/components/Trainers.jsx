@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../api';
 
 export default function Trainers({ onBookTrainer }) {
   const [trainers, setTrainers] = useState([]);
@@ -6,10 +7,13 @@ export default function Trainers({ onBookTrainer }) {
 
   useEffect(() => {
     // Fetch data from Django API
-    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/trainers/')
-      .then((response) => response.json())
+    fetch(`${API_BASE_URL}/api/trainers/`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
       .then((data) => {
-        setTrainers(data);
+        setTrainers(Array.isArray(data) ? data : []);
         setLoading(false);
       })
       .catch((error) => {
@@ -36,7 +40,10 @@ export default function Trainers({ onBookTrainer }) {
           <div className="text-center text-neutral-400 py-10">Loading trainers from database...</div>
         ) : trainers.length === 0 ? (
           <div className="text-center text-neutral-400 py-10">
-            No trainers found. Add them via the Django Admin panel at <a href="fetch(`${API_BASE_URL}/api/stats/`)/admin/" target="_blank" rel="noreferrer" className="text-lime-400 underline">Django Admin</a>.
+            No trainers found. Add them via the Django Admin panel at{' '}
+            <a href={`${API_BASE_URL}/admin/`} target="_blank" rel="noreferrer" className="text-lime-400 underline">
+              Django Admin
+            </a>.
           </div>
         ) : (
           /* Trainers Grid */

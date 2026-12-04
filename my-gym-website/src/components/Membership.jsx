@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../api';
 
 export default function Membership({ onSelectPlan, onRequireLogin, activatedPlans = [] }) {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/membership-plans/')
-      .then((res) => res.json())
+    fetch(`${API_BASE_URL}/api/membership-plans/`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then((data) => {
-        setPlans(data);
+        setPlans(Array.isArray(data) ? data : []);
         setLoading(false);
       })
       .catch((err) => {
