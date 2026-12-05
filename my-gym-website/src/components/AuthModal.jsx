@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { API_BASE_URL } from '../api';
 
 export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
   const [isLogin, setIsLogin] = useState(true);
@@ -15,9 +16,9 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
     setLoading(true);
     setError('');
 
-    const endpoint = isLogin 
-      ? 'fetch(`${API_BASE_URL}/api/stats/`)/api/login/' 
-      : 'fetch(`${API_BASE_URL}/api/stats/`)/api/register/';
+    const endpoint = isLogin
+      ? `${API_BASE_URL}/api/login/`
+      : `${API_BASE_URL}/api/register/`;
     
     const payload = isLogin 
       ? { username, password } 

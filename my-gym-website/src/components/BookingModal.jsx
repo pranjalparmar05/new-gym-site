@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { API_BASE_URL } from '../api';
 
 export default function BookingModal({ isOpen, onClose, selectedItem }) {
   const [name, setName] = useState('');
@@ -13,7 +14,7 @@ export default function BookingModal({ isOpen, onClose, selectedItem }) {
     e.preventDefault();
     setLoading(true);
 
-    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/bookings/', {
+    fetch(`${API_BASE_URL}/api/bookings/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

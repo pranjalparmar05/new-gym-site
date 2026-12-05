@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Image as ImageIcon, Upload } from 'lucide-react';
+import { API_BASE_URL } from '../api';
 
 export default function AddPostModal({ isOpen, onClose, onPostCreated }) {
   const [uploadType, setUploadType] = useState('file'); // 'file' or 'url'
@@ -35,7 +36,7 @@ export default function AddPostModal({ isOpen, onClose, onPostCreated }) {
     }
     formData.append('caption', caption);
 
-    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/posts/', {
+    fetch(`${API_BASE_URL}/api/posts/`, {
       method: 'POST',
       headers: {
         'Authorization': `Token ${token}`

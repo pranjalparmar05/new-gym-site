@@ -16,6 +16,7 @@ import SearchPage from './components/SearchPage';
 import BackgroundSlideshow from './components/BackgroundSlideshow';
 import FeedPage from './components/FeedPage';
 import AddPostModal from './components/AddPostModal';
+import { API_BASE_URL } from './api';
 
 export default function App() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
@@ -33,7 +34,7 @@ export default function App() {
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (currentUser && token) {
-      fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/subscriptions/', {
+      fetch(`${API_BASE_URL}/api/subscriptions/`, {
         headers: {
           'Authorization': `Token ${token}`
         }

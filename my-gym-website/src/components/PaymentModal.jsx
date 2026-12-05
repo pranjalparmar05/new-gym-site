@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { API_BASE_URL } from '../api';
 
 export default function PaymentModal({ isOpen, onClose, plan, onSuccess }) {
   const [loading, setLoading] = useState(false);
@@ -22,7 +23,7 @@ export default function PaymentModal({ isOpen, onClose, plan, onSuccess }) {
       return;
     }
 
-    fetch('fetch(`${API_BASE_URL}/api/stats/`)/api/subscriptions/', {
+    fetch(`${API_BASE_URL}/api/subscriptions/`, {
       method: 'POST',
       headers: { 
         'Content-Type': 'application/json',
