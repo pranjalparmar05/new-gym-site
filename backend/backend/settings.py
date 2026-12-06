@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import re
 from pathlib import Path
 import dj_database_url
 
@@ -28,13 +29,29 @@ SECRET_KEY = os.environ.get(
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+DEBUG = (
+    os.environ.get('DEBUG', 'False' if os.environ.get('RENDER') else 'True').lower()
+    == 'true'
+)
 
 ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
     '.onrender.com',
 ]
+RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
+EXTRA_ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '')
+for host in EXTRA_ALLOWED_HOSTS.split(','):
+    clean_host = host.strip()
+    if clean_host and clean_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(clean_host)
+
+# Render terminates TLS at the proxy and forwards X-Forwarded-Proto: https.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
 
 
 # Application definition
@@ -86,13 +103,24 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 
-DATABASES = {
-    'default': dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
-    )
-}
+if DATABASE_URL:
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            conn_health_checks=True,
+            ssl_require=DATABASE_URL.startswith(('postgres://', 'postgresql://')),
+        )
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -146,27 +174,51 @@ STORAGES = {
 
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': (
+            'django.core.mail.backends.console.EmailBackend'
+            if DEBUG
+            else 'django.core.mail.backends.smtp.EmailBackend'
+        ),
     },
 }
 
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
 
 # CORS & CSRF
+def _normalize_origin(raw_origin: str) -> str:
+    cleaned = raw_origin.strip().strip('\'"')
+    md_match = re.match(r'^\[[^\]]*\]\((https?://[^)\s]+)\)$', cleaned, re.IGNORECASE)
+    if md_match:
+        cleaned = md_match.group(1)
+    return cleaned.rstrip('/')
+
+
 FRONTEND_URL = os.environ.get('FRONTEND_URL', '')
 
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:5173',
     'http://127.0.0.1:5173',
 ]
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r'^https://.*\.vercel\.app$',
+]
 CSRF_TRUSTED_ORIGINS = [
     'http://localhost:5173',
     'http://127.0.0.1:5173',
+    'https://*.vercel.app',
+    'https://*.onrender.com',
 ]
 
-if FRONTEND_URL:
-    clean_frontend_url = FRONTEND_URL.rstrip('/')
-    CORS_ALLOWED_ORIGINS.append(clean_frontend_url)
-    CSRF_TRUSTED_ORIGINS.append(clean_frontend_url)
+for raw_url in FRONTEND_URL.split(','):
+    clean_frontend_url = _normalize_origin(raw_url)
+    if clean_frontend_url:
+        if clean_frontend_url not in CORS_ALLOWED_ORIGINS:
+            CORS_ALLOWED_ORIGINS.append(clean_frontend_url)
+        if clean_frontend_url not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(clean_frontend_url)
 
 
 # Media files

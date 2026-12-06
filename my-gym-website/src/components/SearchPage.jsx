@@ -16,7 +16,7 @@ export default function SearchPage() {
 
     fetch(`${API_BASE_URL}/api/profiles/search/?q=${encodeURIComponent(query)}`, {
       headers: {
-        Authorization: token ? `Token ${token}` : undefined,
+        ...(token ? { Authorization: `Token ${token}` } : {}),
       },
     })
       .then((res) => res.json())

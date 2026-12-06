@@ -11,7 +11,7 @@ export default function FeedPage() {
     const token = localStorage.getItem('token');
     fetch(`${API_BASE_URL}/api/posts/`, {
       headers: {
-        Authorization: token ? `Token ${token}` : undefined,
+        ...(token ? { Authorization: `Token ${token}` } : {}),
       },
     })
       .then((res) => res.json())
