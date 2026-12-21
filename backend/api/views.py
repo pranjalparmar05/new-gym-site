@@ -1,10 +1,18 @@
+from datetime import timedelta
+import json
+import secrets
+import urllib.error
+import urllib.request
+
 from django.conf import settings
 from django.contrib.auth import authenticate
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import EmailMessage
+from django.core.validators import validate_email
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -24,6 +32,7 @@ from .models import (
     Like,
     MembershipPlan,
     Post,
+    RegistrationOTP,
     Trainer,
     TrainerBooking,
     UserProfile,
@@ -43,12 +52,204 @@ from .serializers import (
 )
 
 
+def _is_email_configured():
+  if getattr(settings, 'BREVO_API_KEY', '') or getattr(settings, 'RESEND_API_KEY', ''):
+    return True
+  mailer_cfg = settings.MAILERS.get('default', {})
+  mailer_backend = mailer_cfg.get('BACKEND', '')
+  has_smtp_host = bool(mailer_cfg.get('OPTIONS', {}).get('host'))
+  if mailer_backend == 'django.core.mail.backends.smtp.EmailBackend':
+    return has_smtp_host
+  return (
+      settings.DEBUG
+      or mailer_backend == 'django.core.mail.backends.locmem.EmailBackend'
+  )
+
+
+def _send_app_email(to_email, subject, body):
+  brevo_key = getattr(settings, 'BREVO_API_KEY', '')
+  resend_key = getattr(settings, 'RESEND_API_KEY', '')
+  from_email = settings.DEFAULT_FROM_EMAIL
+
+  if brevo_key:
+    payload = json.dumps({
+        'sender': {'name': 'Bhavnagar Fitness Factory', 'email': from_email},
+        'to': [{'email': to_email}],
+        'subject': subject,
+        'textContent': body,
+    }).encode('utf-8')
+    req = urllib.request.Request(
+        'https://api.brevo.com/v3/smtp/email',
+        data=payload,
+        headers={
+            'api-key': brevo_key,
+            'content-type': 'application/json',
+            'accept': 'application/json',
+        },
+        method='POST',
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+      if resp.status >= 400:
+        raise RuntimeError(f'Brevo API error: HTTP {resp.status}')
+    return
+
+  if resend_key:
+    payload = json.dumps({
+        'from': f'Bhavnagar Fitness Factory <{from_email}>',
+        'to': [to_email],
+        'subject': subject,
+        'text': body,
+    }).encode('utf-8')
+    req = urllib.request.Request(
+        'https://api.resend.com/emails',
+        data=payload,
+        headers={
+            'Authorization': f'Bearer {resend_key}',
+            'Content-Type': 'application/json',
+            'User-Agent': 'gym-backend/1.0',
+        },
+        method='POST',
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+      if resp.status >= 400:
+        raise RuntimeError(f'Resend API error: HTTP {resp.status}')
+    return
+
+  EmailMessage(
+      subject=subject,
+      body=body,
+      from_email=from_email,
+      to=[to_email],
+  ).send()
+
+
+def _validate_registration_fields(username, email, password):
+  if not username or not email or not password:
+    return 'Username, email, and password are required.'
+  try:
+    validate_email(email)
+  except DjangoValidationError:
+    return 'Please enter a valid email address.'
+  if User.objects.filter(username__iexact=username).exists():
+    return 'Username is already taken.'
+  if User.objects.filter(email__iexact=email).exists():
+    return 'An account with this email already exists.'
+  try:
+    validate_password(password)
+  except DjangoValidationError as exc:
+    return exc.messages[0]
+  return None
+
+
 @api_view(['POST'])
-def register_user(request):
-  serializer = RegisterSerializer(data=request.data)
+def send_registration_otp(request):
+  username = (request.data.get('username') or '').strip()
+  email = (request.data.get('email') or '').strip().lower()
+  password = request.data.get('password') or ''
+
+  validation_error = _validate_registration_fields(username, email, password)
+  if validation_error:
+    return Response(
+        {'error': validation_error},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  if not _is_email_configured():
+    return Response(
+        {
+            'error': (
+                'OTP email service is not configured on the server yet. '
+                'Set BREVO_API_KEY or RESEND_API_KEY on Render.'
+            )
+        },
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+
+  otp = f'{secrets.randbelow(1000000):06d}'
+  RegistrationOTP.objects.filter(email__iexact=email).delete()
+  otp_record = RegistrationOTP.objects.create(
+      email=email,
+      username=username,
+      otp_hash=make_password(otp),
+      expires_at=timezone.now() + timedelta(minutes=10),
+  )
+
+  try:
+    _send_app_email(
+        email,
+        'Your Registration OTP - Bhavnagar Fitness Factory',
+        (
+            f'Hi {username},\n\n'
+            f'Your registration verification OTP is: {otp}\n\n'
+            'This code expires in 10 minutes. '
+            'If you did not request this, you can safely ignore this email.'
+        ),
+    )
+  except Exception:
+    otp_record.delete()
+    return Response(
+        {'error': 'Failed to send OTP email. Please try again later.'},
+        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    )
+
+  return Response(
+      {'message': 'Verification OTP sent to your email.'},
+      status=status.HTTP_200_OK,
+  )
+
+
+def _complete_otp_registration(data):
+  username = (data.get('username') or '').strip()
+  email = (data.get('email') or '').strip().lower()
+  password = data.get('password') or ''
+  otp = (data.get('otp') or '').strip()
+
+  if not otp:
+    return Response(
+        {'error': 'Please enter the 6-digit OTP sent to your email.'},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  validation_error = _validate_registration_fields(username, email, password)
+  if validation_error:
+    return Response(
+        {'error': validation_error},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  otp_record = (
+      RegistrationOTP.objects.filter(email__iexact=email, username=username)
+      .order_by('-created_at')
+      .first()
+  )
+  if not otp_record or otp_record.expires_at <= timezone.now():
+    return Response(
+        {'error': 'OTP expired or not found. Please request a new OTP.'},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  if otp_record.attempts >= 5:
+    return Response(
+        {'error': 'Too many invalid attempts. Please request a new OTP.'},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  if not check_password(otp, otp_record.otp_hash):
+    otp_record.attempts += 1
+    otp_record.save(update_fields=['attempts'])
+    return Response(
+        {'error': 'Invalid OTP. Please check the code and try again.'},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  serializer = RegisterSerializer(
+      data={'username': username, 'email': email, 'password': password}
+  )
   if serializer.is_valid():
     user = serializer.save()
-    token, created = Token.objects.get_or_create(user=user)
+    UserProfile.objects.get_or_create(user=user)
+    RegistrationOTP.objects.filter(email__iexact=email).delete()
+    token, _ = Token.objects.get_or_create(user=user)
     return Response(
         {
             'message': 'User registered successfully',
@@ -58,6 +259,16 @@ def register_user(request):
         status=status.HTTP_201_CREATED,
     )
   return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['POST'])
+def verify_registration_otp(request):
+  return _complete_otp_registration(request.data)
+
+
+@api_view(['POST'])
+def register_user(request):
+  return _complete_otp_registration(request.data)
 
 
 @api_view(['POST'])
@@ -107,19 +318,12 @@ def request_password_reset(request):
         status=status.HTTP_400_BAD_REQUEST,
     )
 
-  mailer_cfg = settings.MAILERS.get('default', {})
-  mailer_backend = mailer_cfg.get('BACKEND', '')
-  has_smtp_host = bool(mailer_cfg.get('OPTIONS', {}).get('host'))
-  if (
-      not settings.DEBUG
-      and mailer_backend == 'django.core.mail.backends.smtp.EmailBackend'
-      and not has_smtp_host
-  ):
+  if not _is_email_configured():
     return Response(
         {
             'error': (
                 'Password reset email is not configured on the server yet. '
-                'Please contact the gym admin.'
+                'Set BREVO_API_KEY or RESEND_API_KEY on Render.'
             )
         },
         status=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -139,12 +343,11 @@ def request_password_reset(request):
         "If you did not request this, you can safely ignore this email."
     )
     try:
-      EmailMessage(
-          subject='Reset Your Password - Bhavnagar Fitness Factory',
-          body=message_body,
-          from_email=settings.DEFAULT_FROM_EMAIL,
-          to=[user.email],
-      ).send()
+      _send_app_email(
+          user.email,
+          'Reset Your Password - Bhavnagar Fitness Factory',
+          message_body,
+      )
     except Exception:
       return Response(
           {'error': 'Failed to send reset email. Please try again later.'},

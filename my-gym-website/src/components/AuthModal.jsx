@@ -10,9 +10,11 @@ export default function AuthModal({
 }) {
   const hasResetParams = Boolean(initialResetParams?.uid && initialResetParams?.token);
   const [mode, setMode] = useState(hasResetParams ? 'reset' : 'login'); // 'login' | 'register' | 'forgot' | 'reset'
+  const [registerStep, setRegisterStep] = useState('form'); // 'form' | 'otp'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetUid] = useState(initialResetParams?.uid || '');
@@ -25,6 +27,8 @@ export default function AuthModal({
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
+    setRegisterStep('form');
+    setOtp('');
     setError('');
     setSuccessMessage('');
   };
@@ -33,6 +37,8 @@ export default function AuthModal({
     if (mode === 'reset' && onClearResetParams) {
       onClearResetParams();
     }
+    setRegisterStep('form');
+    setOtp('');
     setError('');
     setSuccessMessage('');
     onClose();
@@ -47,13 +53,43 @@ export default function AuthModal({
     }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const sendRegistrationOtp = () => {
     setLoading(true);
     setError('');
     setSuccessMessage('');
 
+    fetch(`${API_BASE_URL}/api/register/send-otp/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, email, password }),
+    })
+      .then(async (res) => {
+        const data = await parseJsonSafe(res);
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to send verification OTP.');
+        }
+        return data;
+      })
+      .then((data) => {
+        setLoading(false);
+        setRegisterStep('otp');
+        setSuccessMessage(
+          data.message || `Verification OTP sent to ${email}. Enter it below.`
+        );
+      })
+      .catch((err) => {
+        setError(err.message);
+        setLoading(false);
+      });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMessage('');
+
     if (mode === 'forgot') {
+      setLoading(true);
       fetch(`${API_BASE_URL}/api/password-reset/request/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -83,10 +119,10 @@ export default function AuthModal({
     if (mode === 'reset') {
       if (newPassword !== confirmPassword) {
         setError('Passwords do not match.');
-        setLoading(false);
         return;
       }
 
+      setLoading(true);
       fetch(`${API_BASE_URL}/api/password-reset/confirm/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -122,19 +158,47 @@ export default function AuthModal({
       return;
     }
 
-    const isLogin = mode === 'login';
-    const endpoint = isLogin
-      ? `${API_BASE_URL}/api/login/`
-      : `${API_BASE_URL}/api/register/`;
+    if (mode === 'register') {
+      if (registerStep === 'form') {
+        sendRegistrationOtp();
+        return;
+      }
 
-    const payload = isLogin
-      ? { username, password }
-      : { username, password, email };
+      setLoading(true);
+      fetch(`${API_BASE_URL}/api/register/verify-otp/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password, otp }),
+      })
+        .then(async (res) => {
+          const data = await parseJsonSafe(res);
+          if (!res.ok) {
+            throw new Error(
+              data.error || Object.values(data)[0] || 'OTP verification failed.'
+            );
+          }
+          return data;
+        })
+        .then((data) => {
+          localStorage.setItem('token', data.token);
+          localStorage.setItem('username', data.username);
+          setLoading(false);
+          onAuthSuccess(data.username);
+          handleClose();
+        })
+        .catch((err) => {
+          setError(err.message);
+          setLoading(false);
+        });
+      return;
+    }
 
-    fetch(endpoint, {
+    // Login flow
+    setLoading(true);
+    fetch(`${API_BASE_URL}/api/login/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ username, password }),
     })
       .then(async (res) => {
         const data = await parseJsonSafe(res);
@@ -223,7 +287,7 @@ export default function AuthModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {(mode === 'login' || mode === 'register') && (
+          {(mode === 'login' || (mode === 'register' && registerStep === 'form')) && (
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
                 Username
@@ -239,7 +303,7 @@ export default function AuthModal({
             </div>
           )}
 
-          {(mode === 'register' || mode === 'forgot') && (
+          {((mode === 'register' && registerStep === 'form') || mode === 'forgot') && (
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
                 Email Address
@@ -255,7 +319,7 @@ export default function AuthModal({
             </div>
           )}
 
-          {(mode === 'login' || mode === 'register') && (
+          {(mode === 'login' || (mode === 'register' && registerStep === 'form')) && (
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-400">
@@ -277,6 +341,25 @@ export default function AuthModal({
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-white focus:border-lime-400 outline-none text-sm transition-colors"
+                required
+              />
+            </div>
+          )}
+
+          {mode === 'register' && registerStep === 'otp' && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
+                Enter 6-Digit OTP ({email})
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-white text-center tracking-[0.4em] font-bold focus:border-lime-400 outline-none text-base transition-colors"
                 required
               />
             </div>
@@ -323,11 +406,38 @@ export default function AuthModal({
               : mode === 'login'
               ? 'LOGIN TO ACCOUNT'
               : mode === 'register'
-              ? 'CREATE ACCOUNT'
+              ? registerStep === 'form'
+                ? 'SEND OTP'
+                : 'VERIFY & CREATE ACCOUNT'
               : mode === 'forgot'
               ? 'SEND RESET LINK'
               : 'UPDATE PASSWORD'}
           </button>
+
+          {mode === 'register' && registerStep === 'otp' && (
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={sendRegistrationOtp}
+                className="font-semibold text-lime-400 hover:text-lime-300 disabled:opacity-50"
+              >
+                Resend OTP
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRegisterStep('form');
+                  setOtp('');
+                  setError('');
+                  setSuccessMessage('');
+                }}
+                className="font-semibold text-neutral-400 hover:text-white"
+              >
+                Edit details
+              </button>
+            </div>
+          )}
 
           {(mode === 'forgot' || mode === 'reset') && (
             <button

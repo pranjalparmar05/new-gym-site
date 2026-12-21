@@ -173,14 +173,17 @@ STORAGES = {
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 _email_host = os.environ.get('EMAIL_HOST', '').strip()
-_email_port = int(os.environ.get('EMAIL_PORT', '587'))
+_email_port = int((os.environ.get('EMAIL_PORT') or '587').strip() or '587')
 _email_host_user = os.environ.get('EMAIL_HOST_USER', '').strip()
 _email_host_password = os.environ.get('EMAIL_HOST_PASSWORD', '').strip()
 _email_use_tls = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
 
+BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '').strip()
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '').strip()
+
 DEFAULT_FROM_EMAIL = os.environ.get(
     'DEFAULT_FROM_EMAIL',
-    _email_host_user or 'noreply@pulsefitness.com',
+    _email_host_user or 'onboarding@resend.dev',
 )
 
 if _email_host:
