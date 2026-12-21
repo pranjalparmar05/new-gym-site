@@ -181,14 +181,14 @@ class UserProfileViewSet(viewsets.ModelViewSet):
 
 
 class PostViewSet(viewsets.ModelViewSet):
-    queryset = Post.objects.all().order_by('-created_at')
+    queryset = Post.objects.select_related('user', 'user__profile').order_by('-created_at')
     serializer_class = PostSerializer
     authentication_classes = [TokenAuthentication]
     permission_classes = [IsAuthenticatedOrReadOnly]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
-        queryset = Post.objects.all().order_by('-created_at')
+        queryset = Post.objects.select_related('user', 'user__profile').order_by('-created_at')
         username = self.request.query_params.get('username', None)
         if username:
             queryset = queryset.filter(user__username=username)

@@ -110,12 +110,25 @@ export default function FeedPage() {
           const resolvedImageUrl = post.image_url?.startsWith('http')
             ? post.image_url
             : `${API_BASE_URL}${post.image_url}`;
+          const resolvedAvatarUrl = post.avatar_url
+            ? post.avatar_url.startsWith('http')
+              ? post.avatar_url
+              : `${API_BASE_URL}${post.avatar_url}`
+            : '';
 
           return (
             <div key={post.id} className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden shadow-xl">
               <div className="flex items-center gap-3 p-4">
-                <div className="w-9 h-9 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center">
-                  <User size={18} className="text-lime-400" />
+                <div className="w-9 h-9 rounded-full bg-neutral-800 border border-neutral-700 overflow-hidden flex items-center justify-center shrink-0">
+                  {resolvedAvatarUrl ? (
+                    <img
+                      src={resolvedAvatarUrl}
+                      alt={post.username}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <User size={18} className="text-lime-400" />
+                  )}
                 </div>
                 <span className="font-bold text-sm text-white">{post.username}</span>
               </div>

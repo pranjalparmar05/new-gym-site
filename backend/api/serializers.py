@@ -116,6 +116,7 @@ class CommentSerializer(serializers.ModelSerializer):
 
 class PostSerializer(serializers.ModelSerializer):
     username = serializers.ReadOnlyField(source='user.username')
+    avatar_url = serializers.SerializerMethodField()
     likes_count = serializers.ReadOnlyField()
     comments_count = serializers.ReadOnlyField()
     comments = CommentSerializer(many=True, read_only=True)
@@ -123,8 +124,19 @@ class PostSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Post
-        fields = ['id', 'username', 'image', 'image_url', 'caption', 'created_at', 'likes_count', 'comments_count', 'comments', 'is_liked']
+        fields = ['id', 'username', 'avatar_url', 'image', 'image_url', 'caption', 'created_at', 'likes_count', 'comments_count', 'comments', 'is_liked']
         read_only_fields = ['user', 'created_at']
+
+    def get_avatar_url(self, obj):
+        profile = getattr(obj.user, 'profile', None)
+        if not profile:
+            return None
+        request = self.context.get('request')
+        if profile.avatar:
+            if request:
+                return request.build_absolute_uri(profile.avatar.url)
+            return f"http://127.0.0.1:8000{profile.avatar.url}"
+        return profile.avatar_url or None
 
     def get_is_liked(self, obj):
         request = self.context.get('request')
