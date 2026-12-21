@@ -11,7 +11,9 @@ from .views import (
     PostViewSet,
     gym_stats, 
     register_user, 
-    login_user
+    login_user,
+    request_password_reset,
+    confirm_password_reset,
 )
 
 router = DefaultRouter()
@@ -28,5 +30,7 @@ urlpatterns = [
     path('stats/', gym_stats),
     path('register/', register_user),
     path('login/', login_user),
+    path('password-reset/request/', request_password_reset),
+    path('password-reset/confirm/', confirm_password_reset),
     path('', include(router.urls)),
 ]

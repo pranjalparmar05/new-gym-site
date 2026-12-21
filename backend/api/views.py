@@ -1,6 +1,13 @@
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import EmailMessage
 from django.utils import timezone
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import status, viewsets
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.authtoken.models import Token
@@ -73,6 +80,130 @@ def login_user(request):
   return Response(
       {'error': 'Invalid username or password'},
       status=status.HTTP_401_UNAUTHORIZED,
+  )
+
+
+def _resolve_frontend_base_url(request):
+  origin = (request.headers.get('Origin') or '').rstrip('/')
+  if origin and (
+      origin in settings.CORS_ALLOWED_ORIGINS
+      or origin.endswith('.vercel.app')
+  ):
+    return origin
+  frontend_env = getattr(settings, 'FRONTEND_URL', '')
+  for raw_url in frontend_env.split(','):
+    cleaned = raw_url.strip().rstrip('/')
+    if cleaned.startswith(('http://', 'https://')):
+      return cleaned
+  return 'https://new-gym-site.vercel.app'
+
+
+@api_view(['POST'])
+def request_password_reset(request):
+  email = (request.data.get('email') or '').strip()
+  if not email:
+    return Response(
+        {'error': 'Please enter your email address.'},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  mailer_cfg = settings.MAILERS.get('default', {})
+  mailer_backend = mailer_cfg.get('BACKEND', '')
+  has_smtp_host = bool(mailer_cfg.get('OPTIONS', {}).get('host'))
+  if (
+      not settings.DEBUG
+      and mailer_backend == 'django.core.mail.backends.smtp.EmailBackend'
+      and not has_smtp_host
+  ):
+    return Response(
+        {
+            'error': (
+                'Password reset email is not configured on the server yet. '
+                'Please contact the gym admin.'
+            )
+        },
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+
+  users = User.objects.filter(email__iexact=email, is_active=True)
+  frontend_base = _resolve_frontend_base_url(request)
+
+  for user in users:
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    reset_link = f"{frontend_base}/?reset_uid={uid}&reset_token={token}"
+    message_body = (
+        f"Hi {user.username},\n\n"
+        "We received a request to reset your Bhavnagar Fitness Factory account password.\n"
+        f"Click the link below to choose a new password:\n\n{reset_link}\n\n"
+        "If you did not request this, you can safely ignore this email."
+    )
+    try:
+      EmailMessage(
+          subject='Reset Your Password - Bhavnagar Fitness Factory',
+          body=message_body,
+          from_email=settings.DEFAULT_FROM_EMAIL,
+          to=[user.email],
+      ).send()
+    except Exception:
+      return Response(
+          {'error': 'Failed to send reset email. Please try again later.'},
+          status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+      )
+
+  return Response(
+      {
+          'message': (
+              'If an account with that email exists, a password reset link '
+              'has been sent.'
+          )
+      },
+      status=status.HTTP_200_OK,
+  )
+
+
+@api_view(['POST'])
+def confirm_password_reset(request):
+  uid = (request.data.get('uid') or '').strip()
+  token = (request.data.get('token') or '').strip()
+  new_password = request.data.get('new_password') or ''
+
+  if not uid or not token or not new_password:
+    return Response(
+        {'error': 'Reset link and new password are required.'},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  try:
+    user_id = force_str(urlsafe_base64_decode(uid))
+    user = User.objects.get(pk=user_id, is_active=True)
+  except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+    return Response(
+        {'error': 'Invalid or expired reset link.'},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  if not default_token_generator.check_token(user, token):
+    return Response(
+        {'error': 'Invalid or expired reset link.'},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  try:
+    validate_password(new_password, user)
+  except DjangoValidationError as exc:
+    return Response(
+        {'error': exc.messages[0]},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+  user.set_password(new_password)
+  user.save()
+  Token.objects.filter(user=user).delete()
+
+  return Response(
+      {'message': 'Password reset successful. You can now log in.'},
+      status=status.HTTP_200_OK,
   )
 
 

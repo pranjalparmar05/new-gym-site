@@ -20,7 +20,16 @@ import { API_BASE_URL } from './api';
 
 export default function App() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [resetParams, setResetParams] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const uid = params.get('reset_uid');
+    const token = params.get('reset_token');
+    return uid && token ? { uid, token } : null;
+  });
+  const [isAuthOpen, setIsAuthOpen] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return Boolean(params.get('reset_uid') && params.get('reset_token'));
+  });
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [isAddPostOpen, setIsAddPostOpen] = useState(false);
 
@@ -30,6 +39,16 @@ export default function App() {
   const [activatedPlans, setActivatedPlans] = useState([]);
 
   const [currentUser, setCurrentUser] = useState(localStorage.getItem('username'));
+
+  useEffect(() => {
+    if (resetParams) {
+      window.history.replaceState(
+        {},
+        document.title,
+        window.location.pathname + window.location.hash
+      );
+    }
+  }, [resetParams]);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -144,9 +163,12 @@ export default function App() {
       />
 
       <AuthModal
+        key={resetParams ? `${resetParams.uid}:${resetParams.token}` : 'auth-modal'}
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onAuthSuccess={(username) => setCurrentUser(username)}
+        initialResetParams={resetParams}
+        onClearResetParams={() => setResetParams(null)}
       />
     </div>
   );

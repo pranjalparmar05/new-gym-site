@@ -172,15 +172,41 @@ STORAGES = {
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': (
-            'django.core.mail.backends.console.EmailBackend'
-            if DEBUG
-            else 'django.core.mail.backends.smtp.EmailBackend'
-        ),
-    },
-}
+_email_host = os.environ.get('EMAIL_HOST', '').strip()
+_email_port = int(os.environ.get('EMAIL_PORT', '587'))
+_email_host_user = os.environ.get('EMAIL_HOST_USER', '').strip()
+_email_host_password = os.environ.get('EMAIL_HOST_PASSWORD', '').strip()
+_email_use_tls = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
+
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL',
+    _email_host_user or 'noreply@pulsefitness.com',
+)
+
+if _email_host:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': _email_host,
+                'port': _email_port,
+                'username': _email_host_user,
+                'password': _email_host_password,
+                'use_tls': _email_use_tls,
+                'timeout': 15,
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': (
+                'django.core.mail.backends.console.EmailBackend'
+                if DEBUG
+                else 'django.core.mail.backends.smtp.EmailBackend'
+            ),
+        },
+    }
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
