@@ -1,15 +1,18 @@
+from io import BytesIO
 import re
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth.models import User
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from PIL import Image
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from .models import RegistrationOTP, UserProfile
+from .models import RegistrationOTP, StoredMedia, UserProfile
 
 
 @override_settings(
@@ -156,3 +159,62 @@ class RegistrationOTPTests(TestCase):
         )
         self.assertEqual(res.status_code, 400)
         self.assertFalse(User.objects.filter(username='expired_user').exists())
+
+
+def _make_test_png_bytes():
+    buf = BytesIO()
+    Image.new('RGB', (1, 1), color=(163, 230, 53)).save(buf, format='PNG')
+    return buf.getvalue()
+
+
+class DatabaseMediaStorageTests(TestCase):
+    PNG_BYTES = _make_test_png_bytes()
+
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='media_user',
+            email='media@example.com',
+            password='StrongGymPass2026!',
+        )
+        UserProfile.objects.create(user=self.user)
+        self.token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
+
+    def test_avatar_and_post_images_persist_in_database_and_serve(self):
+        avatar_file = SimpleUploadedFile(
+            'avatar_test.png', self.PNG_BYTES, content_type='image/png'
+        )
+        patch_res = self.client.patch(
+            '/api/profiles/me/',
+            {'avatar': avatar_file},
+            format='multipart',
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        avatar_url = patch_res.data['avatar_url']
+        avatar_path = urlparse(avatar_url).path
+
+        media_res = self.client.get(avatar_path)
+        self.assertEqual(media_res.status_code, 200)
+        self.assertEqual(media_res.content, self.PNG_BYTES)
+        self.assertTrue(StoredMedia.objects.filter(name__startswith='avatars/').exists())
+
+        post_file = SimpleUploadedFile(
+            'workout_test.png', self.PNG_BYTES, content_type='image/png'
+        )
+        post_res = self.client.post(
+            '/api/posts/',
+            {'image': post_file, 'caption': 'Leg day'},
+            format='multipart',
+        )
+        self.assertEqual(post_res.status_code, 201)
+        post_image_path = urlparse(post_res.data['image_url']).path
+
+        post_media_res = self.client.get(post_image_path)
+        self.assertEqual(post_media_res.status_code, 200)
+        self.assertEqual(post_media_res.content, self.PNG_BYTES)
+        self.assertTrue(StoredMedia.objects.filter(name__startswith='posts/').exists())
+
+        feed_res = self.client.get('/api/posts/')
+        self.assertEqual(feed_res.status_code, 200)
+        self.assertEqual(feed_res.data[0]['avatar_url'], avatar_url)

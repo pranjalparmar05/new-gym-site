@@ -188,3 +188,14 @@ class RegistrationOTP(models.Model):
 
     def __str__(self):
         return f"OTP for {self.email} ({self.username})"
+
+
+class StoredMedia(models.Model):
+    name = models.CharField(max_length=255, unique=True)
+    content_type = models.CharField(max_length=120, default='application/octet-stream')
+    data = models.BinaryField()
+    size = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
