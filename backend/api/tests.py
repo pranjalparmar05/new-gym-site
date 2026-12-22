@@ -1,7 +1,5 @@
 from io import BytesIO
 import json
-import re
-from datetime import timedelta
 from unittest.mock import patch
 import urllib.error
 from urllib.parse import parse_qs, urlparse
@@ -10,12 +8,11 @@ from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
-from django.utils import timezone
 from PIL import Image
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from .models import RegistrationOTP, StoredMedia, UserProfile
+from .models import StoredMedia, UserProfile
 
 
 @override_settings(
@@ -100,68 +97,53 @@ class PasswordResetTests(TestCase):
         self.assertEqual(weak_res.status_code, 400)
 
 
-@override_settings(
-    MAILERS={'default': {'BACKEND': 'django.core.mail.backends.locmem.EmailBackend'}},
-)
-class RegistrationOTPTests(TestCase):
+class RegistrationTests(TestCase):
     def setUp(self):
         self.client = APIClient()
 
-    def test_register_requires_and_verifies_otp(self):
+    def test_register_creates_user_directly_without_otp(self):
         payload = {
             'username': 'new_member',
             'email': 'member@example.com',
             'password': 'StrongGymPass2026!',
         }
 
-        send_res = self.client.post('/api/register/send-otp/', payload, format='json')
-        self.assertEqual(send_res.status_code, 200)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertFalse(User.objects.filter(username='new_member').exists())
-
-        otp_match = re.search(r'(\d{6})', mail.outbox[0].body)
-        self.assertIsNotNone(otp_match)
-        otp = otp_match.group(1)
-
-        wrong_otp = '000000' if otp != '000000' else '111111'
-        bad_res = self.client.post(
-            '/api/register/verify-otp/',
-            {**payload, 'otp': wrong_otp},
-            format='json',
-        )
-        self.assertEqual(bad_res.status_code, 400)
-        self.assertFalse(User.objects.filter(username='new_member').exists())
-
-        ok_res = self.client.post(
-            '/api/register/verify-otp/',
-            {**payload, 'otp': otp},
-            format='json',
-        )
-        self.assertEqual(ok_res.status_code, 201)
-        self.assertIn('token', ok_res.data)
+        res = self.client.post('/api/register/', payload, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertIn('token', res.data)
+        self.assertEqual(res.data['username'], 'new_member')
+        self.assertEqual(len(mail.outbox), 0)
         self.assertTrue(User.objects.filter(username='new_member').exists())
         self.assertTrue(UserProfile.objects.filter(user__username='new_member').exists())
-        self.assertFalse(RegistrationOTP.objects.filter(email='member@example.com').exists())
 
-    def test_expired_otp_rejected(self):
-        payload = {
-            'username': 'expired_user',
-            'email': 'expired@example.com',
-            'password': 'StrongGymPass2026!',
-        }
-        self.client.post('/api/register/send-otp/', payload, format='json')
-        otp = re.search(r'(\d{6})', mail.outbox[0].body).group(1)
-        RegistrationOTP.objects.filter(email='expired@example.com').update(
-            expires_at=timezone.now() - timedelta(minutes=1)
+    def test_register_rejects_duplicate_username_or_email(self):
+        User.objects.create_user(
+            username='Existing_User',
+            email='existing@example.com',
+            password='StrongGymPass2026!',
         )
 
-        res = self.client.post(
-            '/api/register/verify-otp/',
-            {**payload, 'otp': otp},
+        dup_username_res = self.client.post(
+            '/api/register/',
+            {
+                'username': 'existing_user',
+                'email': 'other@example.com',
+                'password': 'StrongGymPass2026!',
+            },
             format='json',
         )
-        self.assertEqual(res.status_code, 400)
-        self.assertFalse(User.objects.filter(username='expired_user').exists())
+        self.assertEqual(dup_username_res.status_code, 400)
+
+        dup_email_res = self.client.post(
+            '/api/register/',
+            {
+                'username': 'brand_new',
+                'email': 'EXISTING@EXAMPLE.COM',
+                'password': 'StrongGymPass2026!',
+            },
+            format='json',
+        )
+        self.assertEqual(dup_email_res.status_code, 400)
 
 
 def _make_test_png_bytes():
@@ -261,7 +243,7 @@ class LoginIdentifierTests(TestCase):
         BREVO_API_KEY='',
         RESEND_FROM_EMAIL='onboarding@resend.dev',
     )
-    def test_resend_sandbox_rejection_returns_actionable_error(self):
+    def test_resend_sandbox_rejection_returns_actionable_error_on_reset(self):
         error_body = BytesIO(
             json.dumps({
                 'statusCode': 403,
@@ -280,16 +262,9 @@ class LoginIdentifierTests(TestCase):
         )
         with patch('api.views.urllib.request.urlopen', side_effect=http_err):
             res = self.client.post(
-                '/api/register/send-otp/',
-                {
-                    'username': 'pranjal_flexing',
-                    'email': 'pranjalyt243@gmail.com',
-                    'password': 'StrongGymPass2026!',
-                },
+                '/api/password-reset/request/',
+                {'email': 'pranjal.flex@example.com'},
                 format='json',
             )
         self.assertEqual(res.status_code, 502)
         self.assertIn('own Resend account email', res.data['error'])
-        self.assertFalse(
-            RegistrationOTP.objects.filter(email='pranjalyt243@gmail.com').exists()
-        )

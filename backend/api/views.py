@@ -1,13 +1,10 @@
-from datetime import timedelta
 import json
 import logging
-import secrets
 import urllib.error
 import urllib.request
 
 from django.conf import settings
 from django.contrib.auth import authenticate
-from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
@@ -33,7 +30,6 @@ from .models import (
     Like,
     MembershipPlan,
     Post,
-    RegistrationOTP,
     Trainer,
     TrainerBooking,
     UserProfile,
@@ -163,7 +159,7 @@ def _send_app_email(to_email, subject, body):
         raise EmailDeliveryError(
             'Resend free testing mode can only send emails to your own Resend '
             'account email. Verify a domain in Resend or use BREVO_API_KEY to '
-            'send OTP emails to any user.'
+            'send emails to any user.'
         ) from exc
       raise EmailDeliveryError(f'Resend rejected email ({exc.code}): {detail}') from exc
     return
@@ -195,7 +191,7 @@ def _validate_registration_fields(username, email, password):
 
 
 @api_view(['POST'])
-def send_registration_otp(request):
+def register_user(request):
   username = (request.data.get('username') or '').strip()
   email = (request.data.get('email') or '').strip().lower()
   password = request.data.get('password') or ''
@@ -207,109 +203,12 @@ def send_registration_otp(request):
         status=status.HTTP_400_BAD_REQUEST,
     )
 
-  if not _is_email_configured():
-    return Response(
-        {
-            'error': (
-                'OTP email service is not configured on the server yet. '
-                'Set BREVO_API_KEY or RESEND_API_KEY on Render.'
-            )
-        },
-        status=status.HTTP_503_SERVICE_UNAVAILABLE,
-    )
-
-  otp = f'{secrets.randbelow(1000000):06d}'
-  RegistrationOTP.objects.filter(email__iexact=email).delete()
-  otp_record = RegistrationOTP.objects.create(
-      email=email,
-      username=username,
-      otp_hash=make_password(otp),
-      expires_at=timezone.now() + timedelta(minutes=10),
-  )
-
-  try:
-    _send_app_email(
-        email,
-        'Your Registration OTP - Bhavnagar Fitness Factory',
-        (
-            f'Hi {username},\n\n'
-            f'Your registration verification OTP is: {otp}\n\n'
-            'This code expires in 10 minutes. '
-            'If you did not request this, you can safely ignore this email.'
-        ),
-    )
-  except EmailDeliveryError as exc:
-    logger.warning('OTP email delivery rejected: %s', exc)
-    otp_record.delete()
-    return Response(
-        {'error': str(exc)},
-        status=status.HTTP_502_BAD_GATEWAY,
-    )
-  except Exception:
-    logger.exception('Unexpected error while sending registration OTP email')
-    otp_record.delete()
-    return Response(
-        {'error': 'Failed to send OTP email. Please try again later.'},
-        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-    )
-
-  return Response(
-      {'message': 'Verification OTP sent to your email.'},
-      status=status.HTTP_200_OK,
-  )
-
-
-def _complete_otp_registration(data):
-  username = (data.get('username') or '').strip()
-  email = (data.get('email') or '').strip().lower()
-  password = data.get('password') or ''
-  otp = (data.get('otp') or '').strip()
-
-  if not otp:
-    return Response(
-        {'error': 'Please enter the 6-digit OTP sent to your email.'},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
-
-  validation_error = _validate_registration_fields(username, email, password)
-  if validation_error:
-    return Response(
-        {'error': validation_error},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
-
-  otp_record = (
-      RegistrationOTP.objects.filter(email__iexact=email, username=username)
-      .order_by('-created_at')
-      .first()
-  )
-  if not otp_record or otp_record.expires_at <= timezone.now():
-    return Response(
-        {'error': 'OTP expired or not found. Please request a new OTP.'},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
-
-  if otp_record.attempts >= 5:
-    return Response(
-        {'error': 'Too many invalid attempts. Please request a new OTP.'},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
-
-  if not check_password(otp, otp_record.otp_hash):
-    otp_record.attempts += 1
-    otp_record.save(update_fields=['attempts'])
-    return Response(
-        {'error': 'Invalid OTP. Please check the code and try again.'},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
-
   serializer = RegisterSerializer(
       data={'username': username, 'email': email, 'password': password}
   )
   if serializer.is_valid():
     user = serializer.save()
     UserProfile.objects.get_or_create(user=user)
-    RegistrationOTP.objects.filter(email__iexact=email).delete()
     token, _ = Token.objects.get_or_create(user=user)
     return Response(
         {
@@ -320,16 +219,6 @@ def _complete_otp_registration(data):
         status=status.HTTP_201_CREATED,
     )
   return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
-@api_view(['POST'])
-def verify_registration_otp(request):
-  return _complete_otp_registration(request.data)
-
-
-@api_view(['POST'])
-def register_user(request):
-  return _complete_otp_registration(request.data)
 
 
 def _authenticate_identifier(request, identifier, password):
