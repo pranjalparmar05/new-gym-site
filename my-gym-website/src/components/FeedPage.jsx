@@ -6,6 +6,7 @@ export default function FeedPage() {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [commentInputs, setCommentInputs] = useState({});
+  const [brokenAvatars, setBrokenAvatars] = useState({});
 
   const fetchPosts = () => {
     const token = localStorage.getItem('token');
@@ -120,10 +121,13 @@ export default function FeedPage() {
             <div key={post.id} className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden shadow-xl">
               <div className="flex items-center gap-3 p-4">
                 <div className="w-9 h-9 rounded-full bg-neutral-800 border border-neutral-700 overflow-hidden flex items-center justify-center shrink-0">
-                  {resolvedAvatarUrl ? (
+                  {resolvedAvatarUrl && !brokenAvatars[post.id] ? (
                     <img
                       src={resolvedAvatarUrl}
                       alt={post.username}
+                      onError={() =>
+                        setBrokenAvatars((prev) => ({ ...prev, [post.id]: true }))
+                      }
                       className="w-full h-full object-cover"
                     />
                   ) : (

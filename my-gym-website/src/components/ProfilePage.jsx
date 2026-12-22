@@ -12,6 +12,7 @@ export default function ProfilePage({ username }) {
   const [selectedPost, setSelectedPost] = useState(null);
   const [commentInput, setCommentInput] = useState('');
   const [followModal, setFollowModal] = useState({ open: false, type: null, title: '' });
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   const currentLoggedInUser = localStorage.getItem('username');
 
@@ -32,6 +33,7 @@ export default function ProfilePage({ username }) {
       .then((res) => res.json())
       .then((data) => {
         setProfile(data);
+        setAvatarLoadError(false);
         const targetUsername = data.username || username;
         return fetch(`${API_BASE_URL}/api/posts/?username=${targetUsername}`, {
           headers: { Authorization: `Token ${token}` },
@@ -52,6 +54,7 @@ export default function ProfilePage({ username }) {
 
   const handleAvatarChange = (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
 
     const token = localStorage.getItem('token');
@@ -63,11 +66,21 @@ export default function ProfilePage({ username }) {
       headers: { Authorization: `Token ${token}` },
       body: formData,
     })
-      .then((res) => res.json())
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || data.error || 'Failed to update profile photo.');
+        }
+        return data;
+      })
       .then((updatedProfile) => {
+        setAvatarLoadError(false);
         setProfile(updatedProfile);
       })
-      .catch((err) => console.error('Error updating avatar:', err));
+      .catch((err) => {
+        console.error('Error updating avatar:', err);
+        alert(err.message || 'Failed to update profile photo.');
+      });
   };
 
   const handleDeletePost = (postId) => {
@@ -164,8 +177,13 @@ export default function ProfilePage({ username }) {
         {/* Avatar with Upload Trigger */}
         <div className="relative group shrink-0">
           <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-neutral-800 border-2 border-lime-400 overflow-hidden flex items-center justify-center">
-            {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+            {profile?.avatar_url && !avatarLoadError ? (
+              <img
+                src={profile.avatar_url}
+                alt="Profile"
+                onError={() => setAvatarLoadError(true)}
+                className="w-full h-full object-cover"
+              />
             ) : (
               <span className="text-4xl font-bold text-lime-400">
                 {username ? username[0].toUpperCase() : 'U'}
@@ -293,8 +311,13 @@ export default function ProfilePage({ username }) {
             <div className="flex items-center justify-between p-4 border-b border-neutral-800">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center overflow-hidden">
-                  {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                  {profile?.avatar_url && !avatarLoadError ? (
+                    <img
+                      src={profile.avatar_url}
+                      alt="Avatar"
+                      onError={() => setAvatarLoadError(true)}
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <User size={16} className="text-lime-400" />
                   )}
