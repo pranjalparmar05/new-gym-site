@@ -1,6 +1,9 @@
 from io import BytesIO
+import json
 import re
 from datetime import timedelta
+from unittest.mock import patch
+import urllib.error
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth.models import User
@@ -218,3 +221,75 @@ class DatabaseMediaStorageTests(TestCase):
         feed_res = self.client.get('/api/posts/')
         self.assertEqual(feed_res.status_code, 200)
         self.assertEqual(feed_res.data[0]['avatar_url'], avatar_url)
+
+
+class LoginIdentifierTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='Pranjal_Flex',
+            email='pranjal.flex@example.com',
+            password='StrongGymPass2026!',
+        )
+
+    def test_login_accepts_case_insensitive_username_whitespace_and_email(self):
+        for identifier in [
+            'Pranjal_Flex',
+            'pranjal_flex',
+            '  PRANJAL_FLEX  ',
+            'PRANJAL.FLEX@EXAMPLE.COM',
+        ]:
+            res = self.client.post(
+                '/api/login/',
+                {'username': identifier, 'password': 'StrongGymPass2026!'},
+                format='json',
+            )
+            self.assertEqual(res.status_code, 200, f'Failed for {identifier}')
+            self.assertEqual(res.data['username'], 'Pranjal_Flex')
+            self.assertIn('token', res.data)
+
+    def test_login_rejects_wrong_password(self):
+        res = self.client.post(
+            '/api/login/',
+            {'username': 'pranjal_flex', 'password': 'WrongPassword123!'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 401)
+
+    @override_settings(
+        RESEND_API_KEY='re_test_key',
+        BREVO_API_KEY='',
+        RESEND_FROM_EMAIL='onboarding@resend.dev',
+    )
+    def test_resend_sandbox_rejection_returns_actionable_error(self):
+        error_body = BytesIO(
+            json.dumps({
+                'statusCode': 403,
+                'message': (
+                    'You can only send testing emails to your own email address '
+                    '(owner@example.com).'
+                ),
+            }).encode('utf-8')
+        )
+        http_err = urllib.error.HTTPError(
+            url='https://api.resend.com/emails',
+            code=403,
+            msg='Forbidden',
+            hdrs={},
+            fp=error_body,
+        )
+        with patch('api.views.urllib.request.urlopen', side_effect=http_err):
+            res = self.client.post(
+                '/api/register/send-otp/',
+                {
+                    'username': 'pranjal_flexing',
+                    'email': 'pranjalyt243@gmail.com',
+                    'password': 'StrongGymPass2026!',
+                },
+                format='json',
+            )
+        self.assertEqual(res.status_code, 502)
+        self.assertIn('own Resend account email', res.data['error'])
+        self.assertFalse(
+            RegistrationOTP.objects.filter(email='pranjalyt243@gmail.com').exists()
+        )

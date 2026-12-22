@@ -181,9 +181,17 @@ _email_use_tls = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
 BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '').strip()
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '').strip()
 
-DEFAULT_FROM_EMAIL = os.environ.get(
-    'DEFAULT_FROM_EMAIL',
-    _email_host_user or 'onboarding@resend.dev',
+_default_from_email_env = os.environ.get('DEFAULT_FROM_EMAIL', '').strip()
+RESEND_FROM_EMAIL = (
+    os.environ.get('RESEND_FROM_EMAIL', '').strip()
+    or _default_from_email_env
+    or 'onboarding@resend.dev'
+)
+
+DEFAULT_FROM_EMAIL = (
+    _default_from_email_env
+    or _email_host_user
+    or 'onboarding@resend.dev'
 )
 
 if _email_host:

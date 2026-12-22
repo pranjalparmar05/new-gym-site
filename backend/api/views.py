@@ -1,5 +1,6 @@
 from datetime import timedelta
 import json
+import logging
 import secrets
 import urllib.error
 import urllib.request
@@ -51,6 +52,41 @@ from .serializers import (
     UserSubscriptionSerializer,
 )
 
+logger = logging.getLogger(__name__)
+
+
+class EmailDeliveryError(RuntimeError):
+  pass
+
+
+def _extract_http_error_detail(exc):
+  try:
+    raw = exc.read().decode('utf-8', errors='replace')
+  except Exception:
+    raw = ''
+  if raw:
+    try:
+      parsed = json.loads(raw)
+      if isinstance(parsed, dict):
+        return str(parsed.get('message') or parsed.get('error') or raw)
+    except ValueError:
+      return raw
+  return str(exc)
+
+
+def _format_from_header(from_email):
+  cleaned = (from_email or '').strip()
+  if '<' in cleaned and '>' in cleaned:
+    return cleaned
+  return f'Bhavnagar Fitness Factory <{cleaned}>'
+
+
+def _extract_email_address(from_email):
+  cleaned = (from_email or '').strip()
+  if '<' in cleaned and '>' in cleaned:
+    return cleaned.split('<', 1)[1].split('>', 1)[0].strip()
+  return cleaned
+
 
 def _is_email_configured():
   if getattr(settings, 'BREVO_API_KEY', '') or getattr(settings, 'RESEND_API_KEY', ''):
@@ -72,8 +108,9 @@ def _send_app_email(to_email, subject, body):
   from_email = settings.DEFAULT_FROM_EMAIL
 
   if brevo_key:
+    sender_email = _extract_email_address(from_email)
     payload = json.dumps({
-        'sender': {'name': 'Bhavnagar Fitness Factory', 'email': from_email},
+        'sender': {'name': 'Bhavnagar Fitness Factory', 'email': sender_email},
         'to': [{'email': to_email}],
         'subject': subject,
         'textContent': body,
@@ -88,14 +125,19 @@ def _send_app_email(to_email, subject, body):
         },
         method='POST',
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-      if resp.status >= 400:
-        raise RuntimeError(f'Brevo API error: HTTP {resp.status}')
+    try:
+      with urllib.request.urlopen(req, timeout=15) as resp:
+        if resp.status >= 400:
+          raise EmailDeliveryError(f'Brevo API error: HTTP {resp.status}')
+    except urllib.error.HTTPError as exc:
+      detail = _extract_http_error_detail(exc)
+      raise EmailDeliveryError(f'Brevo rejected email ({exc.code}): {detail}') from exc
     return
 
   if resend_key:
+    resend_from = getattr(settings, 'RESEND_FROM_EMAIL', '') or 'onboarding@resend.dev'
     payload = json.dumps({
-        'from': f'Bhavnagar Fitness Factory <{from_email}>',
+        'from': _format_from_header(resend_from),
         'to': [to_email],
         'subject': subject,
         'text': body,
@@ -110,9 +152,20 @@ def _send_app_email(to_email, subject, body):
         },
         method='POST',
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-      if resp.status >= 400:
-        raise RuntimeError(f'Resend API error: HTTP {resp.status}')
+    try:
+      with urllib.request.urlopen(req, timeout=15) as resp:
+        if resp.status >= 400:
+          raise EmailDeliveryError(f'Resend API error: HTTP {resp.status}')
+    except urllib.error.HTTPError as exc:
+      detail = _extract_http_error_detail(exc)
+      lowered = detail.lower()
+      if 'only send testing emails to your own email address' in lowered:
+        raise EmailDeliveryError(
+            'Resend free testing mode can only send emails to your own Resend '
+            'account email. Verify a domain in Resend or use BREVO_API_KEY to '
+            'send OTP emails to any user.'
+        ) from exc
+      raise EmailDeliveryError(f'Resend rejected email ({exc.code}): {detail}') from exc
     return
 
   EmailMessage(
@@ -185,7 +238,15 @@ def send_registration_otp(request):
             'If you did not request this, you can safely ignore this email.'
         ),
     )
+  except EmailDeliveryError as exc:
+    logger.warning('OTP email delivery rejected: %s', exc)
+    otp_record.delete()
+    return Response(
+        {'error': str(exc)},
+        status=status.HTTP_502_BAD_GATEWAY,
+    )
   except Exception:
+    logger.exception('Unexpected error while sending registration OTP email')
     otp_record.delete()
     return Response(
         {'error': 'Failed to send OTP email. Please try again later.'},
@@ -271,14 +332,36 @@ def register_user(request):
   return _complete_otp_registration(request.data)
 
 
+def _authenticate_identifier(request, identifier, password):
+  if not identifier or not password:
+    return None
+
+  user = authenticate(request, username=identifier, password=password)
+  if user is not None:
+    return user
+
+  for candidate in User.objects.filter(username__iexact=identifier):
+    user = authenticate(request, username=candidate.username, password=password)
+    if user is not None:
+      return user
+
+  if '@' in identifier:
+    for candidate in User.objects.filter(email__iexact=identifier):
+      user = authenticate(request, username=candidate.username, password=password)
+      if user is not None:
+        return user
+
+  return None
+
+
 @api_view(['POST'])
 def login_user(request):
-  username = request.data.get('username')
-  password = request.data.get('password')
-  user = authenticate(username=username, password=password)
+  identifier = (request.data.get('username') or '').strip()
+  password = request.data.get('password') or ''
+  user = _authenticate_identifier(request, identifier, password)
 
   if user is not None:
-    token, created = Token.objects.get_or_create(user=user)
+    token, _ = Token.objects.get_or_create(user=user)
     return Response(
         {
             'message': 'Login successful',
@@ -348,7 +431,14 @@ def request_password_reset(request):
           'Reset Your Password - Bhavnagar Fitness Factory',
           message_body,
       )
+    except EmailDeliveryError as exc:
+      logger.warning('Password reset email delivery rejected: %s', exc)
+      return Response(
+          {'error': str(exc)},
+          status=status.HTTP_502_BAD_GATEWAY,
+      )
     except Exception:
+      logger.exception('Unexpected error while sending password reset email')
       return Response(
           {'error': 'Failed to send reset email. Please try again later.'},
           status=status.HTTP_500_INTERNAL_SERVER_ERROR,

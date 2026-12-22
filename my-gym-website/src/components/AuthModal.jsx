@@ -15,6 +15,7 @@ export default function AuthModal({
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetUid] = useState(initialResetParams?.uid || '');
@@ -29,6 +30,7 @@ export default function AuthModal({
     setMode(nextMode);
     setRegisterStep('form');
     setOtp('');
+    setShowPassword(false);
     setError('');
     setSuccessMessage('');
   };
@@ -198,7 +200,7 @@ export default function AuthModal({
     fetch(`${API_BASE_URL}/api/login/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username: username.trim(), password }),
     })
       .then(async (res) => {
         const data = await parseJsonSafe(res);
@@ -290,13 +292,16 @@ export default function AuthModal({
           {(mode === 'login' || (mode === 'register' && registerStep === 'form')) && (
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
-                Username
+                {mode === 'login' ? 'Username or Email' : 'Username'}
               </label>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. rahul_fit"
+                placeholder={mode === 'login' ? 'e.g. rahul_fit or email' : 'e.g. rahul_fit'}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-white focus:border-lime-400 outline-none text-sm transition-colors"
                 required
               />
@@ -335,14 +340,23 @@ export default function AuthModal({
                   </button>
                 )}
               </div>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-white focus:border-lime-400 outline-none text-sm transition-colors"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 pr-16 text-white focus:border-lime-400 outline-none text-sm transition-colors"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
             </div>
           )}
 
