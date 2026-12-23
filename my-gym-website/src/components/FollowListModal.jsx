@@ -2,9 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { X, User, UserPlus, UserCheck } from 'lucide-react';
 import { API_BASE_URL } from '../api';
 
-export default function FollowListModal({ isOpen, onClose, profileId, type, title }) {
+export default function FollowListModal({
+  isOpen,
+  onClose,
+  profileId,
+  type,
+  title,
+  onSelectProfile = null,
+}) {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [brokenAvatars, setBrokenAvatars] = useState({});
   const currentLoggedInUser = localStorage.getItem('username');
 
   useEffect(() => {
@@ -79,12 +87,27 @@ export default function FollowListModal({ isOpen, onClose, profileId, type, titl
               return (
                 <div
                   key={u.id}
-                  className="flex items-center justify-between p-3 bg-neutral-950/70 border border-neutral-800 rounded-xl"
+                  onClick={() => {
+                    if (onSelectProfile) {
+                      onSelectProfile(u.id);
+                      onClose();
+                    }
+                  }}
+                  className={`flex items-center justify-between p-3 bg-neutral-950/70 border border-neutral-800 rounded-xl ${
+                    onSelectProfile ? 'cursor-pointer hover:border-lime-400/50 transition-colors' : ''
+                  }`}
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-neutral-800 border border-neutral-700 overflow-hidden flex items-center justify-center">
-                      {u.avatar_url ? (
-                        <img src={u.avatar_url} alt={u.username} className="w-full h-full object-cover" />
+                      {u.avatar_url && !brokenAvatars[u.id] ? (
+                        <img
+                          src={u.avatar_url}
+                          alt={u.username}
+                          onError={() =>
+                            setBrokenAvatars((prev) => ({ ...prev, [u.id]: true }))
+                          }
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
                         <User size={18} className="text-lime-400" />
                       )}
@@ -98,7 +121,10 @@ export default function FollowListModal({ isOpen, onClose, profileId, type, titl
                   {!isSelf && (
                     <button
                       type="button"
-                      onClick={() => handleToggleFollow(u.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleFollow(u.id);
+                      }}
                       className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                         u.is_following
                           ? 'bg-neutral-800 text-white hover:bg-neutral-700 border border-neutral-700'

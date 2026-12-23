@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Search, User, UserPlus, UserCheck } from 'lucide-react';
 import { API_BASE_URL } from '../api';
 
-export default function SearchPage() {
+export default function SearchPage({ onSelectProfile }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [brokenAvatars, setBrokenAvatars] = useState({});
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -100,12 +101,20 @@ export default function SearchPage() {
             return (
               <div
                 key={profile.id}
-                className="flex items-center justify-between p-4 bg-neutral-900/80 border border-neutral-800/80 rounded-2xl backdrop-blur-sm"
+                onClick={() => onSelectProfile?.(profile)}
+                className="flex items-center justify-between p-4 bg-neutral-900/80 border border-neutral-800/80 hover:border-lime-400/50 rounded-2xl backdrop-blur-sm cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-full bg-neutral-800 border border-neutral-700 overflow-hidden flex items-center justify-center">
-                    {profile.avatar_url ? (
-                      <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                    {profile.avatar_url && !brokenAvatars[profile.id] ? (
+                      <img
+                        src={profile.avatar_url}
+                        alt={profile.username}
+                        onError={() =>
+                          setBrokenAvatars((prev) => ({ ...prev, [profile.id]: true }))
+                        }
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
                       <User size={20} className="text-lime-400" />
                     )}
@@ -119,7 +128,10 @@ export default function SearchPage() {
                 {!isSelf && (
                   <button
                     type="button"
-                    onClick={() => handleToggleFollow(profile.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleFollow(profile.id);
+                    }}
                     className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                       profile.is_following
                         ? 'bg-neutral-800 text-white hover:bg-neutral-700 border border-neutral-700'

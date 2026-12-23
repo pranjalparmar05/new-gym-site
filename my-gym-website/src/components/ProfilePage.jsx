@@ -1,9 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { Grid, Bookmark, User, Heart, MessageCircle, Trash2, X, Send, Camera } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bookmark,
+  Camera,
+  Grid,
+  Heart,
+  MessageCircle,
+  Send,
+  Trash2,
+  User,
+  UserCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import FollowListModal from './FollowListModal';
 import { API_BASE_URL } from '../api';
 
-export default function ProfilePage({ username }) {
+export default function ProfilePage({
+  username,
+  profileId = null,
+  onBack = null,
+  onSelectProfile = null,
+}) {
   const [profile, setProfile] = useState(null);
   const [userPosts, setUserPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -17,32 +35,52 @@ export default function ProfilePage({ username }) {
   const currentLoggedInUser = localStorage.getItem('username');
 
   useEffect(() => {
+    setSelectedPost(null);
+    setFollowModal({ open: false, type: null, title: '' });
+    setActiveTab('posts');
+    setLoading(true);
     fetchProfileAndPosts();
-  }, [username]);
+  }, [username, profileId]);
 
   const fetchProfileAndPosts = () => {
     const token = localStorage.getItem('token');
-    if (!token) {
+    if (!profileId && !token) {
+      setProfile(null);
+      setUserPosts([]);
       setLoading(false);
       return;
     }
 
-    fetch(`${API_BASE_URL}/api/profiles/me/`, {
-      headers: { Authorization: `Token ${token}` },
-    })
-      .then((res) => res.json())
+    const endpoint = profileId
+      ? `${API_BASE_URL}/api/profiles/${profileId}/`
+      : `${API_BASE_URL}/api/profiles/me/`;
+    const headers = token ? { Authorization: `Token ${token}` } : {};
+
+    fetch(endpoint, { headers })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Failed to load profile.');
+        }
+        return data;
+      })
       .then((data) => {
         setProfile(data);
         setAvatarLoadError(false);
-        const targetUsername = data.username || username;
-        return fetch(`${API_BASE_URL}/api/posts/?username=${targetUsername}`, {
-          headers: { Authorization: `Token ${token}` },
-        });
+        const targetUsername = data.username || (!profileId ? username : '');
+        if (!targetUsername) {
+          return [];
+        }
+        return fetch(
+          `${API_BASE_URL}/api/posts/?username=${encodeURIComponent(targetUsername)}`,
+          { headers }
+        ).then((res) => res.json());
       })
-      .then((res) => res.json())
       .then((postsData) => {
         if (Array.isArray(postsData)) {
           setUserPosts(postsData);
+        } else {
+          setUserPosts([]);
         }
         setLoading(false);
       })
@@ -50,6 +88,33 @@ export default function ProfilePage({ username }) {
         console.error('Error fetching profile data:', err);
         setLoading(false);
       });
+  };
+
+  const handleToggleFollowProfile = () => {
+    if (!profile?.id) return;
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Please login to follow users.');
+      return;
+    }
+
+    fetch(`${API_BASE_URL}/api/profiles/${profile.id}/follow/`, {
+      method: 'POST',
+      headers: { Authorization: `Token ${token}` },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                is_following: data.is_following,
+                followers_count: data.followers_count,
+              }
+            : prev
+        );
+      })
+      .catch((err) => console.error('Error toggling follow:', err));
   };
 
   const handleAvatarChange = (e) => {
@@ -166,12 +231,28 @@ export default function ProfilePage({ username }) {
       .catch((err) => console.error('Error adding comment:', err));
   };
 
+  const displayUsername =
+    profile?.username || (!profileId ? username : '') || 'User';
+  const isOwnProfile =
+    !profileId ||
+    Boolean(currentLoggedInUser && profile?.username === currentLoggedInUser);
+
   if (loading) {
     return <div className="text-center text-neutral-400 py-20">Loading profile...</div>;
   }
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 text-white pb-32 relative z-10">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-400 hover:text-lime-400 transition-colors mb-6"
+        >
+          <ArrowLeft size={16} /> Back
+        </button>
+      )}
+
       {/* Profile Header section */}
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-8 pb-8 border-b border-neutral-800">
         {/* Avatar with Upload Trigger */}
@@ -186,22 +267,47 @@ export default function ProfilePage({ username }) {
               />
             ) : (
               <span className="text-4xl font-bold text-lime-400">
-                {username ? username[0].toUpperCase() : 'U'}
+                {displayUsername ? displayUsername[0].toUpperCase() : 'U'}
               </span>
             )}
           </div>
-          <label className="absolute inset-0 bg-black/60 rounded-full flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-            <Camera size={24} className="text-lime-400 mb-1" />
-            <span className="text-[10px] font-bold text-white uppercase tracking-wider">Change</span>
-            <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
-          </label>
+          {isOwnProfile && (
+            <label className="absolute inset-0 bg-black/60 rounded-full flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+              <Camera size={24} className="text-lime-400 mb-1" />
+              <span className="text-[10px] font-bold text-white uppercase tracking-wider">Change</span>
+              <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+            </label>
+          )}
         </div>
 
         {/* User Info & Stats */}
         <div className="flex-1 text-center sm:text-left relative z-20">
-          <h2 className="text-2xl font-bold tracking-tight mb-4">
-            {profile?.username || username || 'User'}
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+            <h2 className="text-2xl font-bold tracking-tight">
+              {displayUsername}
+            </h2>
+            {!isOwnProfile && profile?.id && (
+              <button
+                type="button"
+                onClick={handleToggleFollowProfile}
+                className={`inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold transition-all self-center sm:self-auto ${
+                  profile.is_following
+                    ? 'bg-neutral-800 text-white hover:bg-neutral-700 border border-neutral-700'
+                    : 'bg-lime-400 text-neutral-950 hover:bg-lime-300'
+                }`}
+              >
+                {profile.is_following ? (
+                  <>
+                    <UserCheck size={14} /> Following
+                  </>
+                ) : (
+                  <>
+                    <UserPlus size={14} /> Follow
+                  </>
+                )}
+              </button>
+            )}
+          </div>
 
           <div className="flex justify-center sm:justify-start gap-8 mb-4 text-sm sm:text-base">
             <div>
@@ -302,6 +408,10 @@ export default function ProfilePage({ username }) {
         profileId={profile?.id || 'me'}
         type={followModal.type}
         title={followModal.title}
+        onSelectProfile={(id) => {
+          setFollowModal({ open: false, type: null, title: '' });
+          onSelectProfile?.(id);
+        }}
       />
 
       {/* Post Detail Modal */}

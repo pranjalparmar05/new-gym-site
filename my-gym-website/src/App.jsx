@@ -34,6 +34,8 @@ export default function App() {
   const [isAddPostOpen, setIsAddPostOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState('home');
+  const [viewedProfileId, setViewedProfileId] = useState(null);
+  const [profileReturnTab, setProfileReturnTab] = useState('search');
   const [selectedBookingItem, setSelectedBookingItem] = useState('');
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [activatedPlans, setActivatedPlans] = useState([]);
@@ -87,10 +89,24 @@ export default function App() {
     setActivatedPlans((prev) => [...prev, plan.name]);
   };
 
+  const handleTabChange = (tab) => {
+    if (tab === 'profile') {
+      setViewedProfileId(null);
+    }
+    setActiveTab(tab);
+  };
+
+  const handleOpenProfile = (profileId, returnTab = 'search') => {
+    setViewedProfileId(profileId);
+    setProfileReturnTab(returnTab);
+    setActiveTab('profile');
+  };
+
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('username');
     setCurrentUser(null);
+    setViewedProfileId(null);
     setActivatedPlans([]);
     setActiveTab('home');
   };
@@ -127,13 +143,31 @@ export default function App() {
 
       {activeTab === 'feed' && <FeedPage />}
 
-      {activeTab === 'search' && <SearchPage />}
+      {activeTab === 'search' && (
+        <SearchPage
+          onSelectProfile={(profile) => handleOpenProfile(profile.id, 'search')}
+        />
+      )}
 
-      {activeTab === 'profile' && <ProfilePage username={currentUser} />}
+      {activeTab === 'profile' && (
+        <ProfilePage
+          username={currentUser}
+          profileId={viewedProfileId}
+          onBack={
+            viewedProfileId
+              ? () => {
+                  setViewedProfileId(null);
+                  setActiveTab(profileReturnTab);
+                }
+              : null
+          }
+          onSelectProfile={(id) => handleOpenProfile(id, 'profile')}
+        />
+      )}
 
       <InstagramDock
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={handleTabChange}
         onOpenAddPost={() => {
           if (!currentUser) {
             setIsAuthOpen(true);
