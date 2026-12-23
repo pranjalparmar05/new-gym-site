@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Heart, MessageCircle, Send, User } from 'lucide-react';
 import { API_BASE_URL } from '../api';
 
-export default function FeedPage() {
+export default function FeedPage({ currentUser = null }) {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [commentInputs, setCommentInputs] = useState({});
   const [brokenAvatars, setBrokenAvatars] = useState({});
 
   const fetchPosts = () => {
+    setLoading(true);
     const token = localStorage.getItem('token');
     fetch(`${API_BASE_URL}/api/posts/`, {
       headers: {
@@ -30,7 +31,7 @@ export default function FeedPage() {
 
   useEffect(() => {
     fetchPosts();
-  }, []);
+  }, [currentUser]);
 
   const handleToggleLike = (postId) => {
     const token = localStorage.getItem('token');

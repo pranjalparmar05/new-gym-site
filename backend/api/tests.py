@@ -12,7 +12,7 @@ from PIL import Image
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from .models import StoredMedia, UserProfile
+from .models import Follow, Post, StoredMedia, UserProfile
 
 
 @override_settings(
@@ -286,3 +286,72 @@ class ProfileSearchTests(TestCase):
         self.assertEqual(res.status_code, 200)
         usernames = [item['username'] for item in res.data]
         self.assertEqual(usernames, ['pran', 'pranjal_flexing', 'fit_pran_guy'])
+
+
+class FeedOrderingTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.viewer = User.objects.create_user(
+            username='viewer_user',
+            email='viewer@example.com',
+            password='StrongGymPass2026!',
+        )
+        self.followed_user = User.objects.create_user(
+            username='followed_user',
+            email='followed@example.com',
+            password='StrongGymPass2026!',
+        )
+        self.other_user = User.objects.create_user(
+            username='other_user',
+            email='other@example.com',
+            password='StrongGymPass2026!',
+        )
+        for u in (self.viewer, self.followed_user, self.other_user):
+            UserProfile.objects.create(user=u)
+
+        Follow.objects.create(follower=self.viewer, following=self.followed_user)
+
+        self.older_followed_post = Post.objects.create(
+            user=self.followed_user,
+            image_url='https://example.com/followed-old.jpg',
+            caption='Followed older',
+        )
+        self.newer_followed_post = Post.objects.create(
+            user=self.followed_user,
+            image_url='https://example.com/followed-new.jpg',
+            caption='Followed newer',
+        )
+        self.newest_other_post = Post.objects.create(
+            user=self.other_user,
+            image_url='https://example.com/other-newest.jpg',
+            caption='Other newest',
+        )
+
+    def test_followed_users_posts_appear_first_even_when_older(self):
+        token = Token.objects.create(user=self.viewer)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {token.key}')
+
+        res = self.client.get('/api/posts/')
+        self.assertEqual(res.status_code, 200)
+        ordered_ids = [post['id'] for post in res.data]
+        self.assertEqual(
+            ordered_ids,
+            [
+                self.newer_followed_post.id,
+                self.older_followed_post.id,
+                self.newest_other_post.id,
+            ],
+        )
+
+    def test_unauthenticated_feed_orders_newest_first(self):
+        res = self.client.get('/api/posts/')
+        self.assertEqual(res.status_code, 200)
+        ordered_ids = [post['id'] for post in res.data]
+        self.assertEqual(
+            ordered_ids,
+            [
+                self.newest_other_post.id,
+                self.newer_followed_post.id,
+                self.older_followed_post.id,
+            ],
+        )

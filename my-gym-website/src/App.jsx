@@ -141,7 +141,7 @@ export default function App() {
         </div>
       )}
 
-      {activeTab === 'feed' && <FeedPage />}
+      {activeTab === 'feed' && <FeedPage currentUser={currentUser} />}
 
       {activeTab === 'search' && (
         <SearchPage

@@ -27,6 +27,7 @@ from rest_framework.response import Response
 from .models import (
     Booking,
     Comment,
+    Follow,
     GymClass,
     Like,
     MembershipPlan,
@@ -502,11 +503,25 @@ class PostViewSet(viewsets.ModelViewSet):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
-        queryset = Post.objects.select_related('user', 'user__profile').order_by('-created_at')
+        queryset = Post.objects.select_related('user', 'user__profile')
         username = self.request.query_params.get('username', None)
         if username:
-            queryset = queryset.filter(user__username=username)
-        return queryset
+            return queryset.filter(user__username=username).order_by('-created_at')
+
+        user = self.request.user
+        if user and user.is_authenticated:
+            followed_ids = Follow.objects.filter(follower=user).values_list(
+                'following_id', flat=True
+            )
+            return queryset.annotate(
+                is_followed_author=Case(
+                    When(user_id__in=followed_ids, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                )
+            ).order_by('is_followed_author', '-created_at')
+
+        return queryset.order_by('-created_at')
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -539,8 +554,6 @@ class PostViewSet(viewsets.ModelViewSet):
         comment = Comment.objects.create(post=post, user=request.user, text=text)
         serializer = CommentSerializer(comment)
         return Response(serializer.data, status=201)
-from .models import Follow # Ensure Follow is imported
-
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
 class UserProfileViewSet(viewsets.ModelViewSet):
