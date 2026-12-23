@@ -11,6 +11,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import EmailMessage
 from django.core.validators import validate_email
+from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -564,9 +565,21 @@ class UserProfileViewSet(viewsets.ModelViewSet):
     # Search endpoint: /api/profiles/search/?q=username
     @action(detail=False, methods=['get'])
     def search(self, request):
-        query = request.query_params.get('q', '')
+        query = (request.query_params.get('q') or '').strip()
         if query:
-            profiles = UserProfile.objects.filter(user__username__icontains=query)
+            profiles = (
+                UserProfile.objects.filter(user__username__icontains=query)
+                .select_related('user')
+                .annotate(
+                    match_rank=Case(
+                        When(user__username__iexact=query, then=Value(0)),
+                        When(user__username__istartswith=query, then=Value(1)),
+                        default=Value(2),
+                        output_field=IntegerField(),
+                    )
+                )
+                .order_by('match_rank', 'user__username')[:20]
+            )
         else:
             profiles = UserProfile.objects.none()
 

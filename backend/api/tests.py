@@ -268,3 +268,21 @@ class LoginIdentifierTests(TestCase):
             )
         self.assertEqual(res.status_code, 502)
         self.assertIn('own Resend account email', res.data['error'])
+
+
+class ProfileSearchTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        for username in ['fit_pran_guy', 'pranjal_flexing', 'pran']:
+            user = User.objects.create_user(
+                username=username,
+                email=f'{username}@example.com',
+                password='StrongGymPass2026!',
+            )
+            UserProfile.objects.create(user=user)
+
+    def test_partial_username_search_ranks_exact_and_prefix_first(self):
+        res = self.client.get('/api/profiles/search/?q=pran')
+        self.assertEqual(res.status_code, 200)
+        usernames = [item['username'] for item in res.data]
+        self.assertEqual(usernames, ['pran', 'pranjal_flexing', 'fit_pran_guy'])
