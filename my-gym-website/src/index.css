@@ -1,1 +1,104 @@
 @import "tailwindcss";
+
+@keyframes heroSlideInRight {
+  0% {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes heroSlideOutLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0.35;
+  }
+}
+
+@keyframes heroSlideInLeft {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes heroSlideOutRight {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0.35;
+  }
+}
+
+@keyframes heroContentRise {
+  0% {
+    transform: translate3d(36px, 14px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes heroBgZoom {
+  0% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes heroProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.hero-slide-in-right {
+  animation: heroSlideInRight 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-slide-out-left {
+  animation: heroSlideOutLeft 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-slide-in-left {
+  animation: heroSlideInLeft 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-slide-out-right {
+  animation: heroSlideOutRight 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-content-rise {
+  opacity: 0;
+  animation: heroContentRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-bg-zoom {
+  animation: heroBgZoom 6.5s ease-out forwards;
+}
+
+.hero-progress-fill {
+  transform-origin: left center;
+  animation: heroProgressFill linear forwards;
+}
