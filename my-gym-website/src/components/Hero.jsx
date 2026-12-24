@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { API_BASE_URL } from '../api';
 
-const AUTOPLAY_MS = 5200;
+const AUTOPLAY_MS = 3800;
 const TRANSITION_MS = 850;
 const SLIDE_COUNT = 3;
 
@@ -26,11 +26,13 @@ export default function Hero() {
     classes_count: 3,
     plans_count: 3,
   });
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [prevIndex, setPrevIndex] = useState(null);
-  const [transitionKey, setTransitionKey] = useState(0);
+  const [slideState, setSlideState] = useState({
+    currentIndex: 0,
+    prevIndex: null,
+    transitionKey: 0,
+  });
 
-  const clearPrevTimerRef = useRef(null);
+  const { currentIndex, prevIndex, transitionKey } = slideState;
 
   useEffect(() => {
     fetch(`${API_BASE_URL}/api/stats/`)
@@ -44,29 +46,27 @@ export default function Hero() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentIndex((prev) => {
-        const next = (prev + 1) % SLIDE_COUNT;
-        setPrevIndex(prev);
-        setTransitionKey((k) => k + 1);
-
-        if (clearPrevTimerRef.current) {
-          clearTimeout(clearPrevTimerRef.current);
-        }
-        clearPrevTimerRef.current = setTimeout(() => {
-          setPrevIndex(null);
-        }, TRANSITION_MS);
-
-        return next;
-      });
+      setSlideState((prev) => ({
+        currentIndex: (prev.currentIndex + 1) % SLIDE_COUNT,
+        prevIndex: prev.currentIndex,
+        transitionKey: prev.transitionKey + 1,
+      }));
     }, AUTOPLAY_MS);
 
-    return () => {
-      clearInterval(timer);
-      if (clearPrevTimerRef.current) {
-        clearTimeout(clearPrevTimerRef.current);
-      }
-    };
+    return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (prevIndex === null) return undefined;
+
+    const clearTimer = setTimeout(() => {
+      setSlideState((prev) =>
+        prev.prevIndex === null ? prev : { ...prev, prevIndex: null }
+      );
+    }, TRANSITION_MS);
+
+    return () => clearTimeout(clearTimer);
+  }, [prevIndex, transitionKey]);
 
   const getSlideWrapperProps = (idx) => {
     const isCurrent = idx === currentIndex;
