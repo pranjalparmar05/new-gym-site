@@ -22,31 +22,9 @@
   }
 }
 
-@keyframes heroSlideInLeft {
-  0% {
-    transform: translate3d(-100%, 0, 0);
-    opacity: 0.55;
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-}
-
-@keyframes heroSlideOutRight {
-  0% {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(100%, 0, 0);
-    opacity: 0.35;
-  }
-}
-
 @keyframes heroContentRise {
   0% {
-    transform: translate3d(36px, 14px, 0);
+    transform: translate3d(0, 28px, 0);
     opacity: 0;
   }
   100% {
@@ -64,29 +42,113 @@
   }
 }
 
-@keyframes heroProgressFill {
+/* Page 2 animations: Diagonal Sweep + Kinetic Slide from Right */
+@keyframes heroDiagonalPageIn {
   0% {
-    transform: scaleX(0);
+    clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%);
+    opacity: 0.6;
   }
   100% {
-    transform: scaleX(1);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    opacity: 1;
+  }
+}
+
+@keyframes heroDiagonalSweep {
+  0% {
+    transform: translate3d(45%, 0, 0) skewX(-12deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) skewX(-12deg);
+    opacity: 1;
+  }
+}
+
+@keyframes heroImagePanLeft {
+  0% {
+    transform: scale(1.12) translate3d(4%, 0, 0);
+  }
+  100% {
+    transform: scale(1.03) translate3d(-2%, 0, 0);
+  }
+}
+
+@keyframes heroKineticRight {
+  0% {
+    transform: translate3d(70px, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes heroButtonPop {
+  0% {
+    transform: scale(0.88) translate3d(0, 18px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+/* Page 3 animations: Grid Reveal + Split Text Clip-Up + Athlete Glide */
+@keyframes heroCurtainPageIn {
+  0% {
+    transform: translate3d(100%, 0, 0) scale(0.98);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes heroGridFade {
+  0% {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes heroClipRevealUp {
+  0% {
+    clip-path: inset(100% 0 0 0);
+    transform: translate3d(0, 32px, 0);
+    opacity: 0;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes heroAthleteGlide {
+  0% {
+    transform: translate3d(64px, 16px, 0) scale(0.96);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
   }
 }
 
 .hero-slide-in-right {
-  animation: heroSlideInRight 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: heroSlideInRight 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .hero-slide-out-left {
-  animation: heroSlideOutLeft 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.hero-slide-in-left {
-  animation: heroSlideInLeft 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.hero-slide-out-right {
-  animation: heroSlideOutRight 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: heroSlideOutLeft 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .hero-content-rise {
@@ -98,7 +160,43 @@
   animation: heroBgZoom 6.5s ease-out forwards;
 }
 
-.hero-progress-fill {
-  transform-origin: left center;
-  animation: heroProgressFill linear forwards;
+.hero-diagonal-page-in {
+  animation: heroDiagonalPageIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+.hero-diagonal-sweep {
+  animation: heroDiagonalSweep 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-image-pan-left {
+  animation: heroImagePanLeft 6s ease-out forwards;
+}
+
+.hero-kinetic-right {
+  opacity: 0;
+  animation: heroKineticRight 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-button-pop {
+  opacity: 0;
+  animation: heroButtonPop 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-curtain-page-in {
+  animation: heroCurtainPageIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-grid-fade {
+  animation: heroGridFade 1s ease-out forwards;
+}
+
+.hero-clip-reveal-up {
+  opacity: 0;
+  animation: heroClipRevealUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hero-athlete-glide {
+  opacity: 0;
+  animation: heroAthleteGlide 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
