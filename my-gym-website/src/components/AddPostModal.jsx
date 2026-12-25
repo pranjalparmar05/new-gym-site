@@ -9,7 +9,7 @@ export default function AddPostModal({ isOpen, onClose, onPostCreated }) {
   const [imageUrl, setImageUrl] = useState('');
   const [caption, setCaption] = useState('');
   const [loading, setLoading] = useState(false);
-
+  const [error, setError] = useState('');
   if (!isOpen) return null;
 
   const handleFileChange = (e) => {
